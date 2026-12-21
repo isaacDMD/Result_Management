@@ -1,7 +1,10 @@
+import { requireViewer } from "@/lib/auth";
 import { getSnapshot, lookupParticipant } from "@/lib/competition";
 import { qrDataUrl } from "@/lib/qr";
 
-export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
+  const denied = await requireViewer(request);
+  if (denied) return denied;
   try {
     const { token } = await context.params;
     const lookup = await lookupParticipant(token);
@@ -21,7 +24,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
         score: lookup.score,
         max_score: snapshot.stats.max_score,
       },
-      { headers: { "cache-control": "no-store" } },
+      { headers: { "cache-control": "private, no-store" } },
     );
   } catch (error) {
     return Response.json(

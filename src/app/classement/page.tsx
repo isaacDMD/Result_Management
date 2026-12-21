@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { LeaderboardApp } from "@/components/leaderboard-app";
+import { SignedOut } from "@/components/signed-out";
+import { pageViewer } from "@/lib/auth";
 import { getSnapshot } from "@/lib/competition";
 
 export default function LeaderboardPage() {
@@ -13,6 +15,7 @@ export default function LeaderboardPage() {
 
 async function LeaderboardContent() {
   await connection();
+  if (!(await pageViewer())) return <SignedOut />;
   const snapshot = await getSnapshot();
   return (
     <LeaderboardApp

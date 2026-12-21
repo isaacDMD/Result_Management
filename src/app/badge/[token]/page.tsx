@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BadgeApp } from "@/components/badge-app";
+import { SignedOut } from "@/components/signed-out";
+import { pageViewer } from "@/lib/auth";
 import { getSnapshot, lookupParticipant } from "@/lib/competition";
 import { qrDataUrl } from "@/lib/qr";
 
@@ -14,6 +16,7 @@ export default function BadgePage({ params }: { params: Promise<{ token: string 
 
 async function BadgeContent({ params }: { params: Promise<{ token: string }> }) {
   await connection();
+  if (!(await pageViewer())) return <SignedOut />;
   const { token } = await params;
   const result = await loadBadge(token);
   return <BadgeApp initial={result.initial} error={result.error} />;

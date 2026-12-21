@@ -1,14 +1,19 @@
+import { requireViewer } from "@/lib/auth";
 import { listEmails, sendQrEmails, sendRecapEmails } from "@/lib/competition";
 import { refuseCrossSite } from "@/lib/csrf";
 import { mailMode } from "@/lib/mail";
 import { requestOrigin } from "@/lib/origin";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireViewer(request);
+  if (denied) return denied;
   const emails = await listEmails();
-  return Response.json({ emails, mail_mode: mailMode() }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ emails, mail_mode: mailMode() }, { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function POST(request: Request) {
+  const denied = await requireViewer(request);
+  if (denied) return denied;
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
   try {

@@ -1,6 +1,10 @@
+import { requireViewer } from "@/lib/auth";
 import { subscribe } from "@/lib/events";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireViewer(request);
+  if (denied) return denied;
+
   const encoder = new TextEncoder();
   let unsubscribe = () => {};
   let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -25,7 +29,7 @@ export async function GET() {
   return new Response(stream, {
     headers: {
       "content-type": "text/event-stream",
-      "cache-control": "no-store",
+      "cache-control": "private, no-store",
       connection: "keep-alive",
     },
   });

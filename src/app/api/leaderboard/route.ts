@@ -1,6 +1,9 @@
+import { requireViewer } from "@/lib/auth";
 import { getSnapshot } from "@/lib/competition";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireViewer(request);
+  if (denied) return denied;
   const snapshot = await getSnapshot();
   return Response.json(
     {
@@ -19,6 +22,6 @@ export async function GET() {
       activity: snapshot.activity,
       stats: snapshot.stats,
     },
-    { headers: { "cache-control": "no-store" } },
+    { headers: { "cache-control": "private, no-store" } },
   );
 }
