@@ -1,10 +1,10 @@
-import { requireViewer } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { updateCompetition } from "@/lib/competition";
 import { refuseCrossSite } from "@/lib/csrf";
 
 export async function PATCH(request: Request) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
+  const staff = await requireStaff(request, ["admin"]);
+  if (staff instanceof Response) return staff;
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
   try {

@@ -6,10 +6,13 @@ La veille, chaque participant reçoit un QR code lié à un jeton unique. En sal
 
 ## Parcours
 
-1. **Organisation** (`/admin`) : importer la liste d'inscription (horodatage, nom, prénom, email, téléphone, règlement, groupe TC1/TC2), vérifier les épreuves, envoyer les QR codes, exporter les résultats.
-2. **Surveillant** (`/scan`) : scan du QR code, ou saisie du code court, puis validation du problème.
-3. **Classement** (`/classement`) : tableau live pour la salle.
-4. **Badge** (`/badge/...`) : QR code personnel du participant.
+1. **Classement** (`/classement`) : visible sans compte. Niveau, rang, score et problèmes résolus.
+2. **Badge** (`/badge/...`) : lien personnel du participant. QR code, score et problèmes validés. Ce lien n'ouvre pas l'administration.
+3. **Accès staff** (`/acces`) : le premier administrateur crée son compte, puis ajoute les surveillants.
+4. **Organisation** (`/admin`) : réservée aux administrateurs.
+5. **Surveillant** (`/scan`) : administrateurs et surveillants. Un surveillant attribue seulement les notes.
+
+Pour que les participants ouvrent leur badge sur l'application publiée, choisissez l'accès public à la confirmation. Un accès privé ne laisse entrer que le propriétaire.
 
 Les données d'exemple permettent d'essayer le flux tout de suite. Rechargez la démo ou remplacez les participants avant le jour J.
 

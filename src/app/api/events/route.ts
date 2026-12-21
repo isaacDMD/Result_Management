@@ -1,10 +1,6 @@
-import { requireViewer } from "@/lib/auth";
 import { subscribe } from "@/lib/events";
 
-export async function GET(request: Request) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
-
+export async function GET() {
   const encoder = new TextEncoder();
   let unsubscribe = () => {};
   let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -14,7 +10,7 @@ export async function GET(request: Request) {
       const send = (payload: string) => {
         controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
       };
-      send(JSON.stringify({ reason: "connected", at: Date.now() }));
+      send(JSON.stringify({ reason: "connected" }));
       unsubscribe = subscribe(send);
       heartbeat = setInterval(() => {
         controller.enqueue(encoder.encode(`: ping\n\n`));

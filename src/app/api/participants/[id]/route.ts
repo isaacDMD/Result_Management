@@ -1,10 +1,10 @@
-import { requireViewer } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { assignTrack, removeParticipant } from "@/lib/competition";
 import { refuseCrossSite } from "@/lib/csrf";
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
+  const staff = await requireStaff(request, ["admin"]);
+  if (staff instanceof Response) return staff;
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
   try {
@@ -21,8 +21,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
+  const staff = await requireStaff(request, ["admin"]);
+  if (staff instanceof Response) return staff;
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
   try {

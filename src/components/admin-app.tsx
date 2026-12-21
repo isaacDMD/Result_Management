@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { StaffPanel } from "@/components/staff-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,9 +21,11 @@ type AdminSnapshot = Snapshot & { mail_mode: "smtp" | "preview" };
 export function AdminApp({
   initial,
   initialEmails,
+  initialStaff,
 }: {
   initial: AdminSnapshot;
   initialEmails: EmailRecord[];
+  initialStaff: Array<{ id: string; name: string; role: "admin" | "proctor" }>;
 }) {
   const [data, setData] = useState<AdminSnapshot>(initial);
   const [emails, setEmails] = useState<EmailRecord[]>(initialEmails);
@@ -91,6 +94,7 @@ export function AdminApp({
             <TabsTrigger value="problems">Problèmes</TabsTrigger>
             <TabsTrigger value="validations">Validations</TabsTrigger>
             <TabsTrigger value="emails">Emails</TabsTrigger>
+            <TabsTrigger value="staff">Staff</TabsTrigger>
           </TabsList>
 
           <TabsContent value="session" className="space-y-4">
@@ -410,6 +414,10 @@ export function AdminApp({
                 </li>
               ))}
             </ul>
+          </TabsContent>
+
+          <TabsContent value="staff">
+            <StaffPanel initial={initialStaff} />
           </TabsContent>
 
           <TabsContent value="emails" className="space-y-4">

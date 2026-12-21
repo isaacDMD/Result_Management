@@ -1,8 +1,9 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { BadgesPrint } from "@/components/badges-print";
-import { SignedOut } from "@/components/signed-out";
-import { pageViewer } from "@/lib/auth";
+import { StaffDenied } from "@/components/staff-denied";
+import { pageStaff } from "@/lib/auth";
 import { getSnapshot } from "@/lib/competition";
 import { qrDataUrl } from "@/lib/qr";
 
@@ -16,7 +17,11 @@ export default function BadgesPage() {
 
 async function BadgesContent() {
   await connection();
-  if (!(await pageViewer())) return <SignedOut />;
+  const staff = await pageStaff();
+  if (!staff) redirect("/acces?next=/badges");
+  if (staff.role !== "admin") {
+    return <StaffDenied message="L'impression de tous les badges est réservée à l'administration." />;
+  }
   const snapshot = await getSnapshot();
   const items = await Promise.all(
     snapshot.participants.map(async (participant) => ({

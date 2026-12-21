@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BadgeApp } from "@/components/badge-app";
-import { SignedOut } from "@/components/signed-out";
-import { pageViewer } from "@/lib/auth";
 import { getSnapshot, lookupParticipant } from "@/lib/competition";
 import { qrDataUrl } from "@/lib/qr";
 
@@ -16,7 +14,6 @@ export default function BadgePage({ params }: { params: Promise<{ token: string 
 
 async function BadgeContent({ params }: { params: Promise<{ token: string }> }) {
   await connection();
-  if (!(await pageViewer())) return <SignedOut />;
   const { token } = await params;
   const result = await loadBadge(token);
   return <BadgeApp initial={result.initial} error={result.error} />;
@@ -40,6 +37,14 @@ async function loadBadge(token: string) {
         },
         qr,
         solved: lookup.solved,
+        problems: snapshot.problems
+          .filter((problem) => problem.track === lookup.participant.track)
+          .map((problem) => ({
+            number: problem.number,
+            title: problem.title,
+            points: problem.points,
+            solved: lookup.solved.includes(problem.number),
+          })),
         score: lookup.score,
         max_score:
           lookup.participant.track === "avance" ? snapshot.stats.max_avance : snapshot.stats.max_facile,

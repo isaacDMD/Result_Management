@@ -1,8 +1,8 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ScanApp } from "@/components/scan-app";
-import { SignedOut } from "@/components/signed-out";
-import { pageViewer } from "@/lib/auth";
+import { pageStaff } from "@/lib/auth";
 import { getSnapshot } from "@/lib/competition";
 
 export default function ScanPage() {
@@ -15,7 +15,8 @@ export default function ScanPage() {
 
 async function ScanContent() {
   await connection();
-  if (!(await pageViewer())) return <SignedOut />;
+  const staff = await pageStaff();
+  if (!staff) redirect("/acces?next=/scan");
   const snapshot = await getSnapshot();
-  return <ScanApp problems={snapshot.problems} status={snapshot.competition.status} />;
+  return <ScanApp problems={snapshot.problems} status={snapshot.competition.status} proctorName={staff.name} />;
 }

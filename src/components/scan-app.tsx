@@ -30,15 +30,17 @@ type LookupResult = {
 export function ScanApp({
   problems: initialProblems,
   status: initialStatus,
+  proctorName,
 }: {
   problems: Problem[];
   status: string;
+  proctorName: string;
 }) {
   const [problems] = useState<Problem[]>(initialProblems);
   const [status] = useState(initialStatus);
   const [lookup, setLookup] = useState("");
   const [manual, setManual] = useState("");
-  const [proctor, setProctor] = useState("");
+  const [proctor, setProctor] = useState(proctorName);
   const [problemNumber, setProblemNumber] = useState("");
   const [found, setFound] = useState<LookupResult | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);

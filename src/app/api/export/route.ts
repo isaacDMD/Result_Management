@@ -1,9 +1,9 @@
-import { requireViewer } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { exportCsv } from "@/lib/competition";
 
 export async function GET(request: Request) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
+  const staff = await requireStaff(request, ["admin"]);
+  if (staff instanceof Response) return staff;
   const csv = await exportCsv();
   return new Response(csv, {
     headers: {

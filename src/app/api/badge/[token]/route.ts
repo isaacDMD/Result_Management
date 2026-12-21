@@ -1,15 +1,20 @@
-import { requireViewer } from "@/lib/auth";
 import { getSnapshot, lookupParticipant } from "@/lib/competition";
 import { qrDataUrl } from "@/lib/qr";
 
-export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
+export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await context.params;
     const lookup = await lookupParticipant(token);
     const snapshot = await getSnapshot();
     const qr = await qrDataUrl(lookup.participant.token);
+    const problems = snapshot.problems
+      .filter((problem) => problem.track === lookup.participant.track)
+      .map((problem) => ({
+        number: problem.number,
+        title: problem.title,
+        points: problem.points,
+        solved: lookup.solved.includes(problem.number),
+      }));
     return Response.json(
       {
         competition: snapshot.competition.name,
@@ -22,6 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ token: 
         },
         qr,
         solved: lookup.solved,
+        problems,
         score: lookup.score,
         max_score:
           lookup.participant.track === "avance" ? snapshot.stats.max_avance : snapshot.stats.max_facile,

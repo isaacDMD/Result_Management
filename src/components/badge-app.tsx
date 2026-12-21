@@ -8,6 +8,7 @@ type BadgeData = {
   participant: { name: string; school: string; short_code: string; track?: string };
   qr: string;
   solved: number[];
+  problems?: Array<{ number: number; title: string; points: number; solved: boolean }>;
   score: number;
   max_score: number;
 };
@@ -34,7 +35,8 @@ export function BadgeApp({ initial, error: initialError }: { initial: BadgeData 
 
   return (
     <div className="flex min-h-full items-center justify-center bg-[#12202b] p-4">
-      <article className="w-full max-w-sm rounded-[2rem] bg-[#f7f1e6] p-6 text-center text-[#12202b] shadow-xl">
+      <div className="w-full max-w-sm space-y-4">
+      <article className="w-full rounded-[2rem] bg-[#f7f1e6] p-6 text-center text-[#12202b] shadow-xl">
         <p className="text-xs tracking-[0.22em] text-[#9a5b12] uppercase">{data.competition}</p>
         <h1 className="mt-3 font-heading text-3xl">{data.participant.name}</h1>
         <p className="text-sm text-[#5c6b75]">
@@ -54,6 +56,23 @@ export function BadgeApp({ initial, error: initialError }: { initial: BadgeData 
           Présentez ce QR code au surveillant après chaque problème résolu. Ce badge est personnel.
         </p>
       </article>
+      <section className="rounded-[2rem] bg-[#f7f1e6] p-5 text-[#12202b]">
+        <h2 className="font-heading text-xl">Problèmes résolus</h2>
+        <ul className="mt-3 space-y-2 text-sm">
+          {(data.problems ?? []).map((problem) => (
+            <li key={problem.number} className="flex items-center justify-between gap-3">
+              <span>
+                P{problem.number} · {problem.title}
+              </span>
+              <span>{problem.solved ? `+${problem.points}` : "—"}</span>
+            </li>
+          ))}
+        </ul>
+        <a href="/classement" className="mt-4 inline-flex text-sm underline">
+          Voir le classement
+        </a>
+      </section>
+      </div>
     </div>
   );
 }

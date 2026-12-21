@@ -1,9 +1,6 @@
-import { requireViewer } from "@/lib/auth";
 import { getSnapshot } from "@/lib/competition";
 
-export async function GET(request: Request) {
-  const denied = await requireViewer(request);
-  if (denied) return denied;
+export async function GET() {
   const snapshot = await getSnapshot();
   return Response.json(
     {
@@ -20,9 +17,30 @@ export async function GET(request: Request) {
         title: problem.title,
         points: problem.points,
       })),
-      leaderboard: snapshot.leaderboard,
-      activity: snapshot.activity,
-      stats: snapshot.stats,
+      leaderboard: snapshot.leaderboard.map((row) => ({
+        participant_id: row.participant_id,
+        name: row.name,
+        track: row.track,
+        score: row.score,
+        solved: row.solved,
+        problems: row.problems,
+      })),
+      activity: snapshot.activity
+        .filter((item) => /problème|Validation/i.test(item.message))
+        .map((item) => ({
+          id: item.id,
+          message: item.message,
+          created_at: item.created_at,
+        })),
+      stats: {
+        participants: snapshot.stats.participants,
+        validations: snapshot.stats.validations,
+        max_facile: snapshot.stats.max_facile,
+        max_avance: snapshot.stats.max_avance,
+        facile: snapshot.stats.facile,
+        avance: snapshot.stats.avance,
+        unassigned: snapshot.stats.unassigned,
+      },
     },
     { headers: { "cache-control": "private, no-store" } },
   );
