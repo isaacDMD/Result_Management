@@ -52,29 +52,36 @@ async function boot(): Promise<void> {
 }
 
 async function migratePostgres(pool: pg.Pool): Promise<void> {
+  const files = (await readdir("migrations").catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
   const client = await pool.connect();
   try {
-    await client.query("select pg_advisory_lock(7272741)");
-    await client.query(
-      "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
-    );
-    const done = new Set((await client.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name));
-    const files = (await readdir("migrations").catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
-    for (const file of files.filter((name) => !done.has(name))) {
-      await client.query("begin");
-      try {
+    if ((await pendingMigrations(client, files)).length === 0) return;
+    // Transaction-scoped lock: session locks leak through PgBouncer-style poolers such as Neon's.
+    await client.query("begin");
+    try {
+      await client.query("select pg_advisory_xact_lock(7272742)");
+      await client.query(
+        "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+      );
+      for (const file of await pendingMigrations(client, files)) {
         await client.query(await readFile(`migrations/${file}`, "utf8"));
         await client.query("insert into schema_migrations (name) values ($1)", [file]);
-        await client.query("commit");
-      } catch (error) {
-        await client.query("rollback");
-        throw error;
       }
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
     }
   } finally {
-    await client.query("select pg_advisory_unlock(7272741)").catch(() => undefined);
     client.release();
   }
+}
+
+async function pendingMigrations(client: pg.PoolClient, files: string[]): Promise<string[]> {
+  const exists = await client.query<{ table: string | null }>("select to_regclass('schema_migrations')::text as table");
+  if (!exists.rows[0]?.table) return files;
+  const done = new Set((await client.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name));
+  return files.filter((name) => !done.has(name));
 }
 
 async function localDb(): Promise<PGlite> {
