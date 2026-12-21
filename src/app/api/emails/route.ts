@@ -1,5 +1,5 @@
 import { requireStaff } from "@/lib/auth";
-import { listEmails, sendQrEmails, sendRecapEmails } from "@/lib/competition";
+import { emailLooksDeliverable, listEmails, sendQrEmails, sendRecapEmails } from "@/lib/competition";
 import { refuseCrossSite } from "@/lib/csrf";
 import { mailMode } from "@/lib/mail";
 import { requestOrigin } from "@/lib/origin";
@@ -17,9 +17,13 @@ export async function POST(request: Request) {
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
   try {
-    const body = (await request.json()) as { kind?: "qr" | "recap" };
+    const body = (await request.json()) as { kind?: "qr" | "recap"; test_to?: string };
+    const testTo = body.test_to?.trim().toLowerCase() || undefined;
+    if (testTo && !emailLooksDeliverable(testTo)) throw new Error("Adresse de test invalide.");
     const result =
-      body.kind === "recap" ? await sendRecapEmails() : await sendQrEmails(requestOrigin(request));
+      body.kind === "recap"
+        ? await sendRecapEmails(testTo)
+        : await sendQrEmails(requestOrigin(request), testTo);
     return Response.json({ ...result, mail_mode: mailMode() });
   } catch (error) {
     return Response.json(

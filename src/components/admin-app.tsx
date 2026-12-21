@@ -45,6 +45,7 @@ export function AdminApp({
   const [problemPoints, setProblemPoints] = useState("10");
   const [problemTrack, setProblemTrack] = useState("facile");
   const [preview, setPreview] = useState<EmailRecord | null>(null);
+  const [testTo, setTestTo] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLastName, setEditLastName] = useState("");
   const [editFirstName, setEditFirstName] = useState("");
@@ -526,6 +527,38 @@ export function AdminApp({
                   >
                     Envoyer les remerciements
                   </Button>
+                </div>
+                <div className="space-y-2 rounded-xl border border-dashed border-[#d9cbb3] p-3">
+                  <p className="text-sm text-muted-foreground">
+                    Test : envoie un seul email, construit avec le premier participant, à l&apos;adresse ci-dessous. Aucun participant ne le reçoit.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      type="email"
+                      className="max-w-xs"
+                      placeholder="votre adresse de test"
+                      value={testTo}
+                      onChange={(event) => setTestTo(event.target.value)}
+                    />
+                    {(["qr", "recap"] as const).map((kind) => (
+                      <Button
+                        key={kind}
+                        variant="outline"
+                        disabled={!testTo.trim()}
+                        onClick={() =>
+                          void run(async () => {
+                            const result = await api<{ sent: number; preview: number; errors: number }>("/api/emails", {
+                              method: "POST",
+                              body: JSON.stringify({ kind, test_to: testTo }),
+                            });
+                            toast.message(`${result.sent} envoyé(s), ${result.preview} en aperçu, ${result.errors} échec(s)`);
+                          }, "Test terminé")
+                        }
+                      >
+                        {kind === "qr" ? "Tester le badge" : "Tester le remerciement"}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
               </CardContent>
             </Card>
