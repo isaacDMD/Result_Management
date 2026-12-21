@@ -544,17 +544,25 @@ export async function listEmails(): Promise<EmailRecord[]> {
 
 export async function sendQrEmails(
   origin: string,
-  testTo?: string,
+  options: { testTo?: string; participantId?: string } = {},
 ): Promise<{ sent: number; preview: number; errors: number }> {
   const snapshot = await getSnapshot();
   let sent = 0;
   let preview = 0;
   let errors = 0;
   const badgeUrl = `${origin}/mon-badge`;
-  const participants = testTo ? snapshot.participants.slice(0, 1) : snapshot.participants;
-  if (testTo && participants.length === 0) throw new Error("Aucun participant pour construire le badge de test.");
+  const { testTo, participantId } = options;
+  let participants = snapshot.participants;
+  if (participantId) {
+    participants = participants.filter((participant) => participant.id === participantId);
+    if (participants.length === 0) throw new Error("Participant introuvable.");
+  } else if (testTo) {
+    participants = participants.slice(0, 1);
+    if (participants.length === 0) throw new Error("Aucun participant pour construire le badge de test.");
+  }
   for (const participant of participants) {
     if (!testTo && !emailLooksDeliverable(participant.email)) {
+      if (participantId) throw new Error(`Email invalide pour ${participant.name}.`);
       errors += 1;
       continue;
     }
@@ -590,23 +598,35 @@ export async function sendQrEmails(
     snapshot.competition.id,
     testTo
       ? `Email de badge de test envoyé à ${testTo}.`
-      : `Emails de badge préparés pour ${snapshot.participants.length} participant(s).`,
+      : participantId
+        ? `Badge envoyé à ${participants[0]?.name ?? "un participant"}.`
+        : `Emails de badge préparés pour ${snapshot.participants.length} participant(s).`,
   );
   publishChange("emails");
   return { sent, preview, errors };
 }
 
-export async function sendRecapEmails(testTo?: string): Promise<{ sent: number; preview: number; errors: number }> {
+export async function sendRecapEmails(
+  options: { testTo?: string; participantId?: string } = {},
+): Promise<{ sent: number; preview: number; errors: number }> {
   const snapshot = await getSnapshot();
   let sent = 0;
   let preview = 0;
   let errors = 0;
-  const rows = testTo ? snapshot.leaderboard.slice(0, 1) : snapshot.leaderboard;
-  if (testTo && rows.length === 0) throw new Error("Aucun participant pour construire le récapitulatif de test.");
+  const { testTo, participantId } = options;
+  let rows = snapshot.leaderboard;
+  if (participantId) {
+    rows = rows.filter((row) => row.participant_id === participantId);
+    if (rows.length === 0) throw new Error("Participant introuvable.");
+  } else if (testTo) {
+    rows = rows.slice(0, 1);
+    if (rows.length === 0) throw new Error("Aucun participant pour construire le récapitulatif de test.");
+  }
   for (const row of rows) {
     const participant = snapshot.participants.find((item) => item.id === row.participant_id);
     if (!participant) continue;
     if (!testTo && !emailLooksDeliverable(participant.email)) {
+      if (participantId) throw new Error(`Email invalide pour ${participant.name}.`);
       errors += 1;
       continue;
     }
@@ -638,7 +658,11 @@ export async function sendRecapEmails(testTo?: string): Promise<{ sent: number; 
   }
   await addActivity(
     snapshot.competition.id,
-    testTo ? `Récapitulatif de test envoyé à ${testTo}.` : "Emails de remerciement et récapitulatif préparés.",
+    testTo
+      ? `Récapitulatif de test envoyé à ${testTo}.`
+      : participantId
+        ? `Récapitulatif envoyé à ${snapshot.participants.find((item) => item.id === participantId)?.name ?? "un participant"}.`
+        : "Emails de remerciement et récapitulatif préparés.",
   );
   publishChange("emails");
   return { sent, preview, errors };

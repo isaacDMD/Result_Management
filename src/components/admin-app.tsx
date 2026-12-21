@@ -339,6 +339,21 @@ export function AdminApp({
                           </Button>
                           <Button
                             variant="ghost"
+                            onClick={() => {
+                              if (!window.confirm(`Envoyer le badge uniquement à ${participant.name} (${participant.email}) ?`)) return;
+                              void run(async () => {
+                                const result = await api<{ sent: number; preview: number; errors: number }>("/api/emails", {
+                                  method: "POST",
+                                  body: JSON.stringify({ kind: "qr", participant_id: participant.id }),
+                                });
+                                toast.message(`${result.sent} envoyé(s), ${result.preview} en aperçu, ${result.errors} échec(s)`);
+                              }, "Badge envoyé");
+                            }}
+                          >
+                            Envoyer le badge
+                          </Button>
+                          <Button
+                            variant="ghost"
                             onClick={() =>
                               void run(
                                 () => api(`/api/participants/${participant.id}`, { method: "DELETE" }),
