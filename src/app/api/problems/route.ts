@@ -8,11 +8,17 @@ export async function POST(request: Request) {
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
   try {
-    const body = (await request.json()) as { number?: number; title?: string; points?: number };
+    const body = (await request.json()) as {
+      number?: number;
+      title?: string;
+      points?: number;
+      track?: string;
+    };
     const problem = await addProblem({
       number: Number(body.number),
       title: body.title ?? "",
       points: Number(body.points ?? 1),
+      track: body.track,
     });
     return Response.json(problem);
   } catch (error) {

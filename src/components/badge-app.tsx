@@ -5,7 +5,7 @@ import { useState } from "react";
 type BadgeData = {
   competition: string;
   venue: string;
-  participant: { name: string; school: string; short_code: string };
+  participant: { name: string; school: string; short_code: string; track?: string };
   qr: string;
   solved: number[];
   score: number;
@@ -37,7 +37,13 @@ export function BadgeApp({ initial, error: initialError }: { initial: BadgeData 
       <article className="w-full max-w-sm rounded-[2rem] bg-[#f7f1e6] p-6 text-center text-[#12202b] shadow-xl">
         <p className="text-xs tracking-[0.22em] text-[#9a5b12] uppercase">{data.competition}</p>
         <h1 className="mt-3 font-heading text-3xl">{data.participant.name}</h1>
-        <p className="text-sm text-[#5c6b75]">{data.participant.school || data.venue}</p>
+        <p className="text-sm text-[#5c6b75]">
+          {data.participant.track === "avance"
+            ? "TC1 · Intermédiaire à expert"
+            : data.participant.track === "facile"
+              ? "TC2 · Facile"
+              : data.participant.school || data.venue}
+        </p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={data.qr} alt={`QR code de ${data.participant.name}`} className="mx-auto mt-5 w-56 rounded-2xl bg-white p-3" />
         <p className="mt-4 font-heading text-3xl tracking-[0.24em]">{data.participant.short_code}</p>

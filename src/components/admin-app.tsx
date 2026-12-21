@@ -29,13 +29,16 @@ export function AdminApp({
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(initial.competition.name);
   const [venue, setVenue] = useState(initial.competition.venue);
-  const [participantName, setParticipantName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [firstName, setFirstName] = useState("");
   const [participantEmail, setParticipantEmail] = useState("");
-  const [participantSchool, setParticipantSchool] = useState("");
-  const [csv, setCsv] = useState("nom,email,etablissement\n");
+  const [participantPhone, setParticipantPhone] = useState("");
+  const [participantTrack, setParticipantTrack] = useState("");
+  const [csv, setCsv] = useState("");
   const [problemNumber, setProblemNumber] = useState("");
   const [problemTitle, setProblemTitle] = useState("");
-  const [problemPoints, setProblemPoints] = useState("1");
+  const [problemPoints, setProblemPoints] = useState("10");
+  const [problemTrack, setProblemTrack] = useState("facile");
   const [preview, setPreview] = useState<EmailRecord | null>(null);
 
   const load = useCallback(async () => {
@@ -175,13 +178,19 @@ export function AdminApp({
                 <CardTitle>Inscrire un participant</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-3">
-                <Input placeholder="Nom" value={participantName} onChange={(e) => setParticipantName(e.target.value)} />
+                <Input placeholder="Nom" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                <Input placeholder="Prénom" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                 <Input placeholder="Email" value={participantEmail} onChange={(e) => setParticipantEmail(e.target.value)} />
-                <Input
-                  placeholder="Établissement"
-                  value={participantSchool}
-                  onChange={(e) => setParticipantSchool(e.target.value)}
-                />
+                <Input placeholder="Téléphone" value={participantPhone} onChange={(e) => setParticipantPhone(e.target.value)} />
+                <select
+                  className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+                  value={participantTrack}
+                  onChange={(e) => setParticipantTrack(e.target.value)}
+                >
+                  <option value="">Groupe à assigner</option>
+                  <option value="facile">TC2 · Facile</option>
+                  <option value="avance">TC1 · Intermédiaire à expert</option>
+                </select>
                 <Button
                   className="sm:col-span-3"
                   onClick={() =>
@@ -189,14 +198,18 @@ export function AdminApp({
                       await api("/api/participants", {
                         method: "POST",
                         body: JSON.stringify({
-                          name: participantName,
+                          last_name: lastName,
+                          first_name: firstName,
                           email: participantEmail,
-                          school: participantSchool,
+                          phone: participantPhone,
+                          track: participantTrack,
                         }),
                       });
-                      setParticipantName("");
+                      setLastName("");
+                      setFirstName("");
                       setParticipantEmail("");
-                      setParticipantSchool("");
+                      setParticipantPhone("");
+                      setParticipantTrack("");
                     }, "Participant inscrit, QR code généré")
                   }
                 >
@@ -206,10 +219,18 @@ export function AdminApp({
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>Import CSV</CardTitle>
+                <CardTitle>Importer la liste d&apos;inscription</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Textarea value={csv} onChange={(event) => setCsv(event.target.value)} rows={5} />
+                <p className="text-sm text-muted-foreground">
+                  Collez les lignes du formulaire : horodatage, nom, prénom, email, téléphone, règlement, groupe TC1 ou TC2.
+                </p>
+                <Textarea
+                  value={csv}
+                  onChange={(event) => setCsv(event.target.value)}
+                  rows={6}
+                  placeholder="17/12/2026 12:06:44    NOM    Prénom    email    +228 …    J'ai lu et j'accepte le règlement    TC2"
+                />
                 <Button
                   variant="secondary"
                   onClick={() =>
@@ -230,8 +251,13 @@ export function AdminApp({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
+                    <th className="p-3">Horodatage</th>
                     <th className="p-3">Nom</th>
+                    <th className="p-3">Prénom</th>
                     <th className="p-3">Email</th>
+                    <th className="p-3">Téléphone</th>
+                    <th className="p-3">Règlement</th>
+                    <th className="p-3">Groupe</th>
                     <th className="p-3">Code</th>
                     <th className="p-3">Badge</th>
                     <th className="p-3"></th>
@@ -239,9 +265,38 @@ export function AdminApp({
                 </thead>
                 <tbody>
                   {data.participants.map((participant) => (
-                    <tr key={participant.id} className="border-b last:border-0">
-                      <td className="p-3">{participant.name}</td>
-                      <td className="p-3">{participant.email}</td>
+                    <tr key={participant.id} className={`border-b last:border-0 ${participant.track ? "" : "bg-[#f3c56b]/20"}`}>
+                      <td className="p-3 whitespace-nowrap">{formatStamp(participant.registered_at)}</td>
+                      <td className="p-3">{participant.last_name || participant.name}</td>
+                      <td className="p-3">{participant.first_name}</td>
+                      <td className="p-3">
+                        {participant.email}
+                        {!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(participant.email) || participant.email.endsWith(".cim") ? (
+                          <span className="mt-1 block text-xs text-[#9a5b12]">Email à vérifier</span>
+                        ) : null}
+                      </td>
+                      <td className="p-3 whitespace-nowrap">{participant.phone || "—"}</td>
+                      <td className="p-3">{participant.rules_accepted ? "J'ai lu et j'accepte le règlement" : "Manquant"}</td>
+                      <td className="p-3">
+                        <select
+                          className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+                          value={participant.track}
+                          onChange={(event) =>
+                            void run(
+                              () =>
+                                api(`/api/participants/${participant.id}`, {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ track: event.target.value }),
+                                }),
+                              "Groupe mis à jour",
+                            )
+                          }
+                        >
+                          <option value="">À assigner</option>
+                          <option value="facile">TC2</option>
+                          <option value="avance">TC1</option>
+                        </select>
+                      </td>
                       <td className="p-3 font-mono">{participant.short_code}</td>
                       <td className="p-3">
                         <Link className="underline" href={`/badge/${participant.token}`}>
@@ -274,6 +329,14 @@ export function AdminApp({
                 <CardTitle>Ajouter un problème</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-4">
+                <select
+                  className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+                  value={problemTrack}
+                  onChange={(e) => setProblemTrack(e.target.value)}
+                >
+                  <option value="facile">TC2 · Facile</option>
+                  <option value="avance">TC1 · Intermédiaire à expert</option>
+                </select>
                 <Input placeholder="N°" value={problemNumber} onChange={(e) => setProblemNumber(e.target.value)} />
                 <Input
                   className="sm:col-span-2"
@@ -292,6 +355,7 @@ export function AdminApp({
                           number: Number(problemNumber),
                           title: problemTitle,
                           points: Number(problemPoints),
+                          track: problemTrack,
                         }),
                       });
                       setProblemNumber("");
@@ -308,7 +372,7 @@ export function AdminApp({
               {data.problems.map((problem) => (
                 <li key={problem.id} className="flex items-center justify-between rounded-2xl border bg-white/80 px-4 py-3">
                   <span>
-                    P{problem.number} · {problem.title} · {problem.points} pt
+                    {problem.track === "avance" ? "TC1" : "TC2"} · {problem.level || "Épreuve"} · P{problem.number} · {problem.title} · {problem.points} pt
                   </span>
                   <Button
                     variant="ghost"
@@ -329,7 +393,7 @@ export function AdminApp({
               {data.validations.map((validation) => (
                 <li key={validation.id} className="flex items-center justify-between rounded-2xl border bg-white/80 px-4 py-3">
                   <span>
-                    {validation.participant_name} · P{validation.problem_number} (+{validation.points}) ·{" "}
+                    {validation.participant_name} · {validation.problem_track === "avance" ? "TC1" : "TC2"} P{validation.problem_number} (+{validation.points}) ·{" "}
                     {validation.proctor_name}
                   </span>
                   <Button
@@ -414,4 +478,12 @@ export function AdminApp({
       ) : null}
     </AppShell>
   );
+}
+
+function formatStamp(value: string | Date | null): string {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}/${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
 }

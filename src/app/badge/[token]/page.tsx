@@ -36,11 +36,13 @@ async function loadBadge(token: string) {
           name: lookup.participant.name,
           school: lookup.participant.school,
           short_code: lookup.participant.short_code,
+          track: lookup.participant.track,
         },
         qr,
         solved: lookup.solved,
         score: lookup.score,
-        max_score: snapshot.stats.max_score,
+        max_score:
+          lookup.participant.track === "avance" ? snapshot.stats.max_avance : snapshot.stats.max_facile,
       },
     };
   } catch (error) {

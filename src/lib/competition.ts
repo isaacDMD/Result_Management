@@ -5,6 +5,7 @@ import { newId, newShortCode, newToken, normalizeLookup } from "@/lib/ids";
 import { sendMail } from "@/lib/mail";
 import { qrDataUrl } from "@/lib/qr";
 import { ensureSampleCompetition } from "@/lib/seed";
+import { trackFromGroup, trackLabel } from "@/lib/tracks";
 import type {
   Activity,
   Competition,
@@ -20,6 +21,7 @@ type ValidationRow = Validation & {
   participant_name: string;
   problem_number: number;
   problem_title: string;
+  problem_track: string;
   points: number;
 };
 
@@ -33,10 +35,18 @@ export async function getCompetition(): Promise<Competition> {
 export async function getSnapshot(): Promise<Snapshot> {
   const competition = await getCompetition();
   const [problems, participants, validations, activity] = await Promise.all([
-    sql<Problem>("select * from problems where competition_id = $1 order by number", [competition.id]),
-    sql<Participant>("select * from participants where competition_id = $1 order by name", [competition.id]),
+    sql<Problem>(
+      `select * from problems where competition_id = $1
+       order by case track when 'facile' then 0 when 'avance' then 1 else 2 end, number`,
+      [competition.id],
+    ),
+    sql<Participant>(
+      "select * from participants where competition_id = $1 order by registered_at nulls last, last_name, first_name",
+      [competition.id],
+    ),
     sql<ValidationRow>(
-      `select v.*, p.name as participant_name, pr.number as problem_number, pr.title as problem_title, pr.points
+      `select v.*, p.name as participant_name, pr.number as problem_number, pr.title as problem_title,
+              pr.track as problem_track, pr.points
        from validations v
        join participants p on p.id = v.participant_id
        join problems pr on pr.id = v.problem_id
@@ -50,8 +60,9 @@ export async function getSnapshot(): Promise<Snapshot> {
     ),
   ]);
 
-  const leaderboard = buildLeaderboard(participants, problems, validations);
-  const maxScore = problems.reduce((sum, problem) => sum + problem.points, 0);
+  const leaderboard = buildLeaderboard(participants, validations);
+  const maxFacile = problems.filter((problem) => problem.track === "facile").reduce((sum, problem) => sum + problem.points, 0);
+  const maxAvance = problems.filter((problem) => problem.track === "avance").reduce((sum, problem) => sum + problem.points, 0);
 
   return {
     competition,
@@ -64,14 +75,18 @@ export async function getSnapshot(): Promise<Snapshot> {
       participants: participants.length,
       problems: problems.length,
       validations: validations.length,
-      max_score: maxScore,
+      max_score: Math.max(maxFacile, maxAvance),
+      unassigned: participants.filter((participant) => !participant.track).length,
+      facile: participants.filter((participant) => participant.track === "facile").length,
+      avance: participants.filter((participant) => participant.track === "avance").length,
+      max_facile: maxFacile,
+      max_avance: maxAvance,
     },
   };
 }
 
 function buildLeaderboard(
   participants: Participant[],
-  problems: Problem[],
   validations: ValidationRow[],
 ): LeaderboardRow[] {
   const byParticipant = new Map<string, ValidationRow[]>();
@@ -93,6 +108,7 @@ function buildLeaderboard(
         participant_id: participant.id,
         name: participant.name,
         school: participant.school,
+        track: participant.track,
         score,
         solved: solved.length,
         last_validated_at: last,
@@ -141,21 +157,47 @@ function statusLabel(status: Competition["status"]): string {
 }
 
 export async function addParticipant(input: {
-  name: string;
+  name?: string;
+  last_name?: string;
+  first_name?: string;
   email: string;
+  phone?: string;
   school?: string;
+  registered_at?: string | null;
+  rules_accepted?: boolean;
+  track?: string;
 }): Promise<Participant> {
   const competition = await getCompetition();
-  const name = input.name.trim();
+  const lastName = (input.last_name ?? "").trim();
+  const firstName = (input.first_name ?? "").trim();
+  const name = (input.name ?? `${firstName} ${lastName}`).trim();
   const email = input.email.trim().toLowerCase();
+  const phone = input.phone?.trim() ?? "";
   const school = input.school?.trim() ?? "";
-  if (!name || !email.includes("@")) throw new Error("Nom et email valides requis.");
+  const track = input.track === "facile" || input.track === "avance" ? input.track : trackFromGroup(input.track ?? "");
+  if (!name || !email.includes("@")) throw new Error("Nom et email requis.");
   const id = newId();
   try {
     await sql(
-      `insert into participants (id, competition_id, name, email, school, token, short_code)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, competition.id, name, email, school, newToken(), newShortCode()],
+      `insert into participants (
+         id, competition_id, name, last_name, first_name, email, phone, school,
+         registered_at, rules_accepted, track, token, short_code
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [
+        id,
+        competition.id,
+        name,
+        lastName || name,
+        firstName,
+        email,
+        phone,
+        school,
+        input.registered_at ?? new Date().toISOString(),
+        input.rules_accepted ?? true,
+        track,
+        newToken(),
+        newShortCode(),
+      ],
     );
   } catch {
     throw new Error("Cet email est déjà inscrit.");
@@ -167,7 +209,32 @@ export async function addParticipant(input: {
   return rows[0];
 }
 
+export async function assignTrack(id: string, track: string): Promise<void> {
+  const competition = await getCompetition();
+  if (track !== "facile" && track !== "avance" && track !== "") {
+    throw new Error("Groupe invalide.");
+  }
+  const rows = await sql<Participant>("select * from participants where id = $1 and competition_id = $2", [
+    id,
+    competition.id,
+  ]);
+  if (!rows[0]) throw new Error("Participant introuvable.");
+  await sql("update participants set track = $2 where id = $1", [id, track]);
+  await addActivity(
+    competition.id,
+    track ? `${rows[0].name} est placé en ${trackLabel(track)}.` : `${rows[0].name} n'a plus de groupe.`,
+  );
+  publishChange("participants");
+}
+
 export async function importParticipants(csv: string): Promise<{ added: number; skipped: number }> {
+  const competition = await getCompetition();
+  if (competition.is_sample) {
+    await sql("delete from validations where competition_id = $1", [competition.id]);
+    await sql("delete from participants where competition_id = $1", [competition.id]);
+    await sql("delete from emails where competition_id = $1", [competition.id]);
+    await addActivity(competition.id, "Participants d'exemple retirés avant l'import de la liste d'inscription.");
+  }
   const lines = csv
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -175,14 +242,14 @@ export async function importParticipants(csv: string): Promise<{ added: number; 
   let added = 0;
   let skipped = 0;
   for (const [index, line] of lines.entries()) {
-    if (index === 0 && /nom|name|email/i.test(line)) continue;
-    const [name, email, school] = splitCsvLine(line);
-    if (!name || !email) {
+    if (index === 0 && /nom|name|email|prénom|prenom/i.test(line)) continue;
+    const parsed = parseRegistrationLine(line);
+    if (!parsed) {
       skipped += 1;
       continue;
     }
     try {
-      await addParticipant({ name, email, school });
+      await addParticipant(parsed);
       added += 1;
     } catch {
       skipped += 1;
@@ -192,7 +259,54 @@ export async function importParticipants(csv: string): Promise<{ added: number; 
 }
 
 function splitCsvLine(line: string): string[] {
+  if (line.includes("\t")) return line.split("\t").map((part) => part.trim());
   return line.split(/[;,]/).map((part) => part.trim().replace(/^"|"$/g, ""));
+}
+
+function parseRegistrationLine(line: string): {
+  last_name: string;
+  first_name: string;
+  email: string;
+  phone: string;
+  registered_at: string | null;
+  rules_accepted: boolean;
+  track: string;
+} | null {
+  const parts = splitCsvLine(line);
+  if (parts.length >= 5 && parts[3]?.includes("@")) {
+    return {
+      registered_at: parseRegisteredAt(parts[0]),
+      ...splitPerson(parts[1] ?? "", parts[2] ?? ""),
+      email: parts[3] ?? "",
+      phone: parts[4] ?? "",
+      rules_accepted: /accepte/i.test(parts[5] ?? "accepte"),
+      track: trackFromGroup(parts[6] ?? ""),
+    };
+  }
+  if (parts.length >= 3 && parts[2]?.includes("@")) {
+    return {
+      registered_at: null,
+      ...splitPerson(parts[0] ?? "", parts[1] ?? ""),
+      email: parts[2] ?? "",
+      phone: parts[3] ?? "",
+      rules_accepted: true,
+      track: trackFromGroup(parts[4] ?? ""),
+    };
+  }
+  return null;
+}
+
+function splitPerson(first: string, second: string): { last_name: string; first_name: string } {
+  const firstIsGivenName = first !== first.toUpperCase() && second === second.toUpperCase() && second.length > 1;
+  if (firstIsGivenName) return { last_name: second, first_name: first };
+  return { last_name: first, first_name: second };
+}
+
+function parseRegisteredAt(value: string): string | null {
+  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (!match) return null;
+  const [, day, month, year, hour = "00", minute = "00", second = "00"] = match;
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second))).toISOString();
 }
 
 export async function removeParticipant(id: string): Promise<void> {
@@ -208,22 +322,31 @@ export async function removeParticipant(id: string): Promise<void> {
   publishChange("participants");
 }
 
-export async function addProblem(input: { number: number; title: string; points: number }): Promise<Problem> {
+export async function addProblem(input: {
+  number: number;
+  title: string;
+  points: number;
+  track?: string;
+  level?: string;
+  statement?: string;
+}): Promise<Problem> {
   const competition = await getCompetition();
   const number = Number(input.number);
   const title = input.title.trim();
   const points = Number(input.points);
+  const track = input.track === "avance" ? "avance" : "facile";
   if (!Number.isInteger(number) || number < 1) throw new Error("Numéro de problème invalide.");
   if (!title) throw new Error("Titre requis.");
   if (!Number.isInteger(points) || points < 1) throw new Error("Les points doivent être un entier positif.");
   const id = newId();
   try {
     await sql(
-      `insert into problems (id, competition_id, number, title, points) values ($1, $2, $3, $4, $5)`,
-      [id, competition.id, number, title, points],
+      `insert into problems (id, competition_id, track, level, number, title, points, statement)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, competition.id, track, input.level?.trim() || "", number, title, points, input.statement?.trim() || ""],
     );
   } catch {
-    throw new Error("Ce numéro de problème existe déjà.");
+    throw new Error("Ce numéro de problème existe déjà dans ce groupe.");
   }
   await markReal(competition.id);
   await addActivity(competition.id, `Problème ${number} ajouté : ${title} (${points} pt).`);
@@ -287,12 +410,15 @@ export async function validateProblem(input: {
     throw new Error("Les validations ne sont ouvertes que pendant la compétition.");
   }
   const { participant } = await lookupParticipant(input.lookup);
+  if (participant.track !== "facile" && participant.track !== "avance") {
+    throw new Error(`${participant.name} n'a pas encore de groupe TC1 ou TC2.`);
+  }
   const problems = await sql<Problem>(
-    "select * from problems where competition_id = $1 and number = $2",
-    [competition.id, input.problemNumber],
+    "select * from problems where competition_id = $1 and track = $2 and number = $3",
+    [competition.id, participant.track, input.problemNumber],
   );
   const problem = problems[0];
-  if (!problem) throw new Error("Ce numéro de problème n'existe pas.");
+  if (!problem) throw new Error("Ce numéro de problème n'existe pas dans le groupe du participant.");
   try {
     await sql(
       `insert into validations (id, competition_id, participant_id, problem_id, proctor_name)
@@ -305,7 +431,7 @@ export async function validateProblem(input: {
   const refreshed = await lookupParticipant(participant.token);
   await addActivity(
     competition.id,
-    `${participant.name} valide le problème ${problem.number} (+${problem.points}).`,
+    `${participant.name} valide ${trackLabel(participant.track)} · problème ${problem.number} (+${problem.points}).`,
   );
   publishChange("validation");
   return { participant, problem, score: refreshed.score };
@@ -314,7 +440,8 @@ export async function validateProblem(input: {
 export async function revokeValidation(id: string): Promise<void> {
   const competition = await getCompetition();
   const rows = await sql<ValidationRow>(
-    `select v.*, p.name as participant_name, pr.number as problem_number, pr.title as problem_title, pr.points
+    `select v.*, p.name as participant_name, pr.number as problem_number, pr.title as problem_title,
+            pr.track as problem_track, pr.points
      from validations v
      join participants p on p.id = v.participant_id
      join problems pr on pr.id = v.problem_id
@@ -378,15 +505,18 @@ export async function sendRecapEmails(): Promise<{ sent: number; preview: number
   for (const row of snapshot.leaderboard) {
     const participant = snapshot.participants.find((item) => item.id === row.participant_id);
     if (!participant) continue;
-    const rank = snapshot.leaderboard.findIndex((item) => item.participant_id === row.participant_id) + 1;
+    const trackRows = snapshot.leaderboard.filter((item) => item.track === participant.track);
+    const rank = trackRows.findIndex((item) => item.participant_id === row.participant_id) + 1;
+    const trackProblems = snapshot.problems.filter((problem) => problem.track === participant.track);
+    const maxScore = trackProblems.reduce((sum, problem) => sum + problem.points, 0);
     const html = recapEmailHtml({
       competition: snapshot.competition.name,
       name: participant.name,
-      rank,
-      total: snapshot.leaderboard.length,
+      rank: rank || trackRows.length,
+      total: trackRows.length,
       score: row.score,
-      maxScore: snapshot.stats.max_score,
-      problems: snapshot.problems,
+      maxScore,
+      problems: trackProblems,
       solved: row.problems,
     });
     const result = await sendMail({
@@ -408,22 +538,27 @@ export async function sendRecapEmails(): Promise<{ sent: number; preview: number
 
 export async function exportCsv(): Promise<string> {
   const snapshot = await getSnapshot();
-  const header = ["rang", "nom", "email", "etablissement", "score", "problemes_resolus", "detail"];
+  const header = ["groupe", "rang", "nom", "prenom", "email", "telephone", "score", "problemes_resolus", "detail"];
   const lines = [header.join(",")];
-  snapshot.leaderboard.forEach((row, index) => {
-    const participant = snapshot.participants.find((item) => item.id === row.participant_id);
-    lines.push(
-      [
-        index + 1,
-        csv(row.name),
-        csv(participant?.email ?? ""),
-        csv(row.school),
-        row.score,
-        row.solved,
-        csv(row.problems.join(" ")),
-      ].join(","),
-    );
-  });
+  for (const track of ["facile", "avance", ""]) {
+    const rows = snapshot.leaderboard.filter((row) => row.track === track);
+    rows.forEach((row, index) => {
+      const participant = snapshot.participants.find((item) => item.id === row.participant_id);
+      lines.push(
+        [
+          csv(trackLabel(track)),
+          index + 1,
+          csv(participant?.last_name ?? row.name),
+          csv(participant?.first_name ?? ""),
+          csv(participant?.email ?? ""),
+          csv(participant?.phone ?? ""),
+          row.score,
+          row.solved,
+          csv(row.problems.join(" ")),
+        ].join(","),
+      );
+    });
+  }
   return lines.join("\n");
 }
 

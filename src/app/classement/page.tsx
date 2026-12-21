@@ -27,6 +27,8 @@ async function LeaderboardContent() {
           is_sample: snapshot.competition.is_sample,
         },
         problems: snapshot.problems.map((problem) => ({
+          track: problem.track,
+          level: problem.level,
           number: problem.number,
           title: problem.title,
           points: problem.points,

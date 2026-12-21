@@ -57,15 +57,30 @@ export function HomeApp({ initial }: { initial: HomeSnapshot }) {
                 <Badge variant="secondary">{statusLabel(data.competition.status)}</Badge>
                 <dl className="grid grid-cols-2 gap-3 pt-2">
                   <Stat label="Participants" value={data.stats.participants} />
-                  <Stat label="Problèmes" value={data.stats.problems} />
-                  <Stat label="Validations" value={data.stats.validations} />
-                  <Stat label="Barème" value={data.stats.max_score} />
+                  <Stat label="Sans groupe" value={data.stats.unassigned} />
+                  <Stat label="TC2 Facile" value={data.stats.facile} />
+                  <Stat label="TC1 Intermédiaire à expert" value={data.stats.avance} />
                 </dl>
               </>
             ) : null}
           </CardContent>
         </Card>
       </section>
+
+      <ol className="mt-6 grid gap-3 md:grid-cols-4">
+        {[
+          ["1", "Inscriptions", "Importer la liste : nom, prénom, email, téléphone, règlement, groupe."],
+          ["2", "Groupes", "TC2 passe les épreuves faciles. TC1 passe de l'intermédiaire à l'expert."],
+          ["3", "QR codes", "Chaque inscrit reçoit un badge personnel la veille."],
+          ["4", "Validation", "Le surveillant scanne, saisit le numéro, et le barème du groupe s'applique."],
+        ].map(([step, title, text]) => (
+          <li key={step} className="rounded-3xl border border-[#e2d4bc] bg-white/80 p-4">
+            <p className="text-xs tracking-[0.18em] text-[#9a5b12] uppercase">Étape {step}</p>
+            <h2 className="mt-1 font-heading text-xl">{title}</h2>
+            <p className="mt-2 text-sm leading-6 text-[#4d5c66]">{text}</p>
+          </li>
+        ))}
+      </ol>
 
       <section className="mt-6 grid gap-4 md:grid-cols-3">
         <RoleCard

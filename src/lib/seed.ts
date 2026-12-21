@@ -1,47 +1,23 @@
 import { sql } from "@/lib/db";
 import { newId, newShortCode, newToken } from "@/lib/ids";
+import { CONTEST_PROBLEMS } from "@/lib/problems-catalog";
 
 const SAMPLE_PARTICIPANTS = [
-  { name: "Amina Koffi", email: "amina.koffi@exemple.iai", school: "IAI-Togo" },
-  { name: "Yao Mensah", email: "yao.mensah@exemple.iai", school: "IAI-Togo" },
-  { name: "Fatou Diallo", email: "fatou.diallo@exemple.iai", school: "IAI-Cameroun" },
-  { name: "Kofi Adjei", email: "kofi.adjei@exemple.iai", school: "IAI-Togo" },
-  { name: "Léa N'Guessan", email: "lea.nguessan@exemple.iai", school: "IAI-Togo" },
-  { name: "Ibrahim Traoré", email: "ibrahim.traore@exemple.iai", school: "IAI-Cameroun" },
-  { name: "Chantal Mbarga", email: "chantal.mbarga@exemple.iai", school: "IAI-Cameroun" },
-  { name: "Marc Dossou", email: "marc.dossou@exemple.iai", school: "IAI-Togo" },
-];
-
-const SAMPLE_PROBLEMS = [
-  { number: 1, title: "Somme de deux entiers", points: 1 },
-  { number: 2, title: "Palindrome", points: 1 },
-  { number: 3, title: "Plus longue sous-séquence", points: 2 },
-  { number: 4, title: "Plus court chemin", points: 2 },
-  { number: 5, title: "Programmation dynamique", points: 3 },
-  { number: 6, title: "Défi final", points: 3 },
-];
-
-const SAMPLE_SOLVES: Array<[number, number]> = [
-  [0, 1],
-  [0, 2],
-  [0, 3],
-  [1, 1],
-  [1, 2],
-  [2, 1],
-  [2, 4],
-  [3, 1],
-  [4, 1],
-  [4, 2],
-  [4, 5],
-  [5, 2],
-  [6, 1],
-  [7, 3],
+  { last: "KOFFI", first: "Amina", email: "amina.koffi@exemple.iai", phone: "+228 90000001", track: "facile" },
+  { last: "MENSAH", first: "Yao", email: "yao.mensah@exemple.iai", phone: "+228 90000002", track: "facile" },
+  { last: "DIALLO", first: "Fatou", email: "fatou.diallo@exemple.iai", phone: "+228 90000003", track: "avance" },
+  { last: "ADJEI", first: "Kofi", email: "kofi.adjei@exemple.iai", phone: "+228 90000004", track: "facile" },
+  { last: "NGUESSAN", first: "Léa", email: "lea.nguessan@exemple.iai", phone: "+228 90000005", track: "avance" },
+  { last: "TRAORE", first: "Ibrahim", email: "ibrahim.traore@exemple.iai", phone: "+228 90000006", track: "" },
 ];
 
 export async function ensureSampleCompetition(): Promise<void> {
   const existing = await sql<{ count: string }>("select count(*)::text as count from competitions");
-  if (Number(existing[0]?.count ?? 0) > 0) return;
-  await insertSampleCompetition();
+  if (Number(existing[0]?.count ?? 0) === 0) {
+    await insertSampleCompetition();
+    return;
+  }
+  await upgradeSampleContest();
 }
 
 export async function resetSampleCompetition(): Promise<void> {
@@ -54,6 +30,34 @@ export async function resetSampleCompetition(): Promise<void> {
   await insertSampleCompetition();
 }
 
+async function upgradeSampleContest(): Promise<void> {
+  const rows = await sql<{ id: string; is_sample: boolean }>(
+    "select id, is_sample from competitions order by created_at desc limit 1",
+  );
+  const competition = rows[0];
+  if (!competition?.is_sample) return;
+  const problems = await sql<{ count: string }>(
+    "select count(*)::text as count from problems where competition_id = $1 and track = 'avance'",
+    [competition.id],
+  );
+  if (Number(problems[0]?.count ?? 0) > 0) return;
+
+  await sql("delete from validations where competition_id = $1", [competition.id]);
+  await sql("delete from problems where competition_id = $1", [competition.id]);
+  await insertProblems(competition.id);
+  await sql(
+    `update competitions
+     set name = $2, venue = $3, is_sample = true
+     where id = $1`,
+    [competition.id, "Concours de programmation IAI", "Campus IAI-Togo"],
+  );
+  await sql(`insert into activity (id, competition_id, message) values ($1, $2, $3)`, [
+    newId(),
+    competition.id,
+    "Épreuves officielles chargées : TC2 Facile et TC1 Intermédiaire à expert.",
+  ]);
+}
+
 async function insertSampleCompetition(): Promise<void> {
   const competitionId = newId();
   await sql(
@@ -61,45 +65,62 @@ async function insertSampleCompetition(): Promise<void> {
      values ($1, $2, $3, $4, $5, true)`,
     [
       competitionId,
-      "Concours d'algorithmique IAI",
-      "Campus IAI — salle de compétition",
-      new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      "Concours de programmation IAI",
+      "Campus IAI-Togo",
+      "2026-12-21T08:00:00.000Z",
       "live",
     ],
   );
 
-  const problemIds = new Map<number, string>();
-  for (const problem of SAMPLE_PROBLEMS) {
-    const id = newId();
-    problemIds.set(problem.number, id);
-    await sql(
-      `insert into problems (id, competition_id, number, title, points) values ($1, $2, $3, $4, $5)`,
-      [id, competitionId, problem.number, problem.title, problem.points],
-    );
-  }
+  await insertProblems(competitionId);
 
-  const participantIds: string[] = [];
-  for (const participant of SAMPLE_PARTICIPANTS) {
-    const id = newId();
-    participantIds.push(id);
+  for (const [index, participant] of SAMPLE_PARTICIPANTS.entries()) {
+    const name = `${participant.first} ${participant.last}`;
     await sql(
-      `insert into participants (id, competition_id, name, email, school, token, short_code)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, competitionId, participant.name, participant.email, participant.school, newToken(), newShortCode()],
-    );
-  }
-
-  for (const [participantIndex, problemNumber] of SAMPLE_SOLVES) {
-    await sql(
-      `insert into validations (id, competition_id, participant_id, problem_id, proctor_name)
-       values ($1, $2, $3, $4, $5)`,
-      [newId(), competitionId, participantIds[participantIndex], problemIds.get(problemNumber), "Jury démo"],
+      `insert into participants (
+         id, competition_id, name, last_name, first_name, email, phone, school,
+         registered_at, rules_accepted, track, token, short_code
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [
+        newId(),
+        competitionId,
+        name,
+        participant.last,
+        participant.first,
+        participant.email,
+        participant.phone,
+        "IAI-Togo",
+        new Date(Date.UTC(2026, 11, 17, 12, index)).toISOString(),
+        true,
+        participant.track,
+        newToken(),
+        newShortCode(),
+      ],
     );
   }
 
   await sql(`insert into activity (id, competition_id, message) values ($1, $2, $3)`, [
     newId(),
     competitionId,
-    "Session d'exemple chargée. Les participants, QR codes et scores sont fictifs.",
+    "Session d'exemple chargée. Importez la liste d'inscription pour remplacer ces participants fictifs.",
   ]);
+}
+
+async function insertProblems(competitionId: string): Promise<void> {
+  for (const problem of CONTEST_PROBLEMS) {
+    await sql(
+      `insert into problems (id, competition_id, track, level, number, title, points, statement)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        newId(),
+        competitionId,
+        problem.track,
+        problem.level,
+        problem.number,
+        problem.title,
+        problem.points,
+        problem.statement,
+      ],
+    );
+  }
 }

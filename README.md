@@ -6,7 +6,7 @@ La veille, chaque participant reçoit un QR code lié à un jeton unique. En sal
 
 ## Parcours
 
-1. **Organisation** (`/admin`) : session, participants, problèmes, emails, export CSV.
+1. **Organisation** (`/admin`) : importer la liste d'inscription (horodatage, nom, prénom, email, téléphone, règlement, groupe TC1/TC2), vérifier les épreuves, envoyer les QR codes, exporter les résultats.
 2. **Surveillant** (`/scan`) : scan du QR code, ou saisie du code court, puis validation du problème.
 3. **Classement** (`/classement`) : tableau live pour la salle.
 4. **Badge** (`/badge/...`) : QR code personnel du participant.
