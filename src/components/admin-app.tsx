@@ -188,8 +188,8 @@ export function AdminApp({
                   onChange={(e) => setParticipantTrack(e.target.value)}
                 >
                   <option value="">Groupe à assigner</option>
-                  <option value="facile">TC2 · Facile</option>
-                  <option value="avance">TC1 · Intermédiaire à expert</option>
+                  <option value="facile">TC1 · Facile</option>
+                  <option value="avance">TC2 · Intermédiaire à expert</option>
                 </select>
                 <Button
                   className="sm:col-span-3"
@@ -229,7 +229,7 @@ export function AdminApp({
                   value={csv}
                   onChange={(event) => setCsv(event.target.value)}
                   rows={6}
-                  placeholder="17/12/2026 12:06:44    NOM    Prénom    email    +228 …    J'ai lu et j'accepte le règlement    TC2"
+                  placeholder="17/12/2026 12:06:44    NOM    Prénom    email    +228 …    J'ai lu et j'accepte le règlement    TC1"
                 />
                 <Button
                   variant="secondary"
@@ -293,8 +293,8 @@ export function AdminApp({
                           }
                         >
                           <option value="">À assigner</option>
-                          <option value="facile">TC2</option>
-                          <option value="avance">TC1</option>
+                          <option value="facile">TC1</option>
+                          <option value="avance">TC2</option>
                         </select>
                       </td>
                       <td className="p-3 font-mono">{participant.short_code}</td>
@@ -334,8 +334,8 @@ export function AdminApp({
                   value={problemTrack}
                   onChange={(e) => setProblemTrack(e.target.value)}
                 >
-                  <option value="facile">TC2 · Facile</option>
-                  <option value="avance">TC1 · Intermédiaire à expert</option>
+                  <option value="facile">TC1 · Facile</option>
+                  <option value="avance">TC2 · Intermédiaire à expert</option>
                 </select>
                 <Input placeholder="N°" value={problemNumber} onChange={(e) => setProblemNumber(e.target.value)} />
                 <Input
@@ -372,7 +372,7 @@ export function AdminApp({
               {data.problems.map((problem) => (
                 <li key={problem.id} className="flex items-center justify-between rounded-2xl border bg-white/80 px-4 py-3">
                   <span>
-                    {problem.track === "avance" ? "TC1" : "TC2"} · {problem.level || "Épreuve"} · P{problem.number} · {problem.title} · {problem.points} pt
+                    {problem.track === "avance" ? "TC2" : "TC1"} · {problem.level || "Épreuve"} · P{problem.number} · {problem.title} · {problem.points} pt
                   </span>
                   <Button
                     variant="ghost"
@@ -393,7 +393,7 @@ export function AdminApp({
               {data.validations.map((validation) => (
                 <li key={validation.id} className="flex items-center justify-between rounded-2xl border bg-white/80 px-4 py-3">
                   <span>
-                    {validation.participant_name} · {validation.problem_track === "avance" ? "TC1" : "TC2"} P{validation.problem_number} (+{validation.points}) ·{" "}
+                    {validation.participant_name} · {validation.problem_track === "avance" ? "TC2" : "TC1"} P{validation.problem_number} (+{validation.points}) ·{" "}
                     {validation.proctor_name}
                   </span>
                   <Button
@@ -420,16 +420,19 @@ export function AdminApp({
               <CardContent className="space-y-3">
                 <p className="text-sm text-muted-foreground">
                   {data.mail_mode === "smtp"
-                    ? "SMTP configuré : les emails partent réellement."
-                    : "Aucun SMTP configuré : les emails sont générés dans la boîte d'aperçu, prêts à être relus ou envoyés plus tard."}
+                    ? "SMTP configuré : les emails partent réellement vers les participants."
+                    : "Aucun SMTP sur ce serveur : les emails restent dans la boîte d'aperçu. L'envoi réel demande SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS et SMTP_FROM."}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     onClick={() =>
-                      void run(
-                        () => api("/api/emails", { method: "POST", body: JSON.stringify({ kind: "qr" }) }),
-                        "Emails QR préparés",
-                      )
+                      void run(async () => {
+                        const result = await api<{ sent: number; preview: number; errors: number }>("/api/emails", {
+                          method: "POST",
+                          body: JSON.stringify({ kind: "qr" }),
+                        });
+                        toast.message(`${result.sent} envoyé(s), ${result.preview} en aperçu, ${result.errors} échec(s)`);
+                      }, "Envoi des QR codes terminé")
                     }
                   >
                     Envoyer les QR codes
@@ -437,10 +440,13 @@ export function AdminApp({
                   <Button
                     variant="secondary"
                     onClick={() =>
-                      void run(
-                        () => api("/api/emails", { method: "POST", body: JSON.stringify({ kind: "recap" }) }),
-                        "Récapitulatifs préparés",
-                      )
+                      void run(async () => {
+                        const result = await api<{ sent: number; preview: number; errors: number }>("/api/emails", {
+                          method: "POST",
+                          body: JSON.stringify({ kind: "recap" }),
+                        });
+                        toast.message(`${result.sent} envoyé(s), ${result.preview} en aperçu, ${result.errors} échec(s)`);
+                      }, "Envoi des remerciements terminé")
                     }
                   >
                     Envoyer les remerciements

@@ -24,15 +24,22 @@ Ouvrez `http://localhost:43147`. Pour les téléphones des surveillants, connect
 
 Les données locales sont conservées dans `.pglite/`.
 
+## Groupes
+
+- **TC1** : niveau facile, épreuves 1 à 20.
+- **TC2** : de l'intermédiaire à l'expert, épreuves 1 à 28.
+
 ## Emails
 
-Sans SMTP, les messages de QR code et de remerciement sont générés dans l'onglet Emails, avec aperçu. Pour un envoi réel, définissez :
+Sans SMTP, les messages de QR code et de remerciement sont générés dans l'onglet Emails, avec aperçu. L'envoi réel part du serveur qui fait tourner l'application, une fois ces valeurs disponibles :
 
-- `SMTP_HOST`
-- `SMTP_PORT` (587 par défaut)
-- `SMTP_USER`
-- `SMTP_PASS`
-- `SMTP_FROM`
+- `SMTP_HOST` : serveur du fournisseur, par exemple `smtp.gmail.com`
+- `SMTP_PORT` : `587` en général, ou `465`
+- `SMTP_USER` : identifiant de la boîte d'envoi
+- `SMTP_PASS` : mot de passe d'application, pas le mot de passe habituel du compte
+- `SMTP_FROM` : adresse d'expéditeur autorisée par cette boîte, par exemple `Club IAI <club@exemple.com>`
+
+Pour Gmail, activez la validation en deux étapes, créez un mot de passe d'application, puis utilisez `smtp.gmail.com` et le port `587`. L'adresse dans `SMTP_FROM` doit être celle du compte, ou un alias autorisé. Corrigez les emails invalides de la liste avant l'envoi. Dans Organisation, onglet Emails, le bouton indique ensuite combien de messages sont partis, restés en aperçu, ou en échec.
 
 ## Production locale
 

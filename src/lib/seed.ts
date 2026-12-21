@@ -54,7 +54,7 @@ async function upgradeSampleContest(): Promise<void> {
   await sql(`insert into activity (id, competition_id, message) values ($1, $2, $3)`, [
     newId(),
     competition.id,
-    "Épreuves officielles chargées : TC2 Facile et TC1 Intermédiaire à expert.",
+    "Épreuves officielles chargées : TC1 Facile et TC2 Intermédiaire à expert.",
   ]);
 }
 

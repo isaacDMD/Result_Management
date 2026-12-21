@@ -9,6 +9,8 @@ type MailInput = {
   to: string;
   subject: string;
   html: string;
+  sendHtml?: string;
+  attachments?: Array<{ filename: string; content: Buffer; cid: string }>;
 };
 
 function smtpConfigured(): boolean {
@@ -39,7 +41,8 @@ export async function sendMail(input: MailInput): Promise<{ status: string; erro
         from: process.env.SMTP_FROM,
         to: input.to,
         subject: input.subject,
-        html: input.html,
+        html: input.sendHtml ?? input.html,
+        attachments: input.attachments,
       });
       status = "sent";
     } catch (caught) {

@@ -49,8 +49,8 @@ export function LeaderboardApp({ initial }: { initial: Board }) {
       </div>
       <div className="mb-4 flex flex-wrap gap-2">
         {[
-          ["facile", "TC2 · Facile"],
-          ["avance", "TC1 · Intermédiaire à expert"],
+          ["facile", "TC1 · Facile"],
+          ["avance", "TC2 · Intermédiaire à expert"],
           ["", "Sans groupe"],
         ].map(([id, label]) => (
           <button
@@ -65,9 +65,9 @@ export function LeaderboardApp({ initial }: { initial: Board }) {
       {error ? <p className="text-destructive">{error}</p> : null}
       <p className="mb-4 text-sm text-[#5c6b75]">
         {track === "facile"
-          ? `Barème TC2 : ${data.stats.max_facile ?? 0} points`
+          ? `Barème TC1 : ${data.stats.max_facile ?? 0} points`
           : track === "avance"
-            ? `Barème TC1 : ${data.stats.max_avance ?? 0} points`
+            ? `Barème TC2 : ${data.stats.max_avance ?? 0} points`
             : "Ces participants ne peuvent pas encore être notés."}
       </p>
       {rows.length === 0 ? (

@@ -39,9 +39,9 @@ export function BadgeApp({ initial, error: initialError }: { initial: BadgeData 
         <h1 className="mt-3 font-heading text-3xl">{data.participant.name}</h1>
         <p className="text-sm text-[#5c6b75]">
           {data.participant.track === "avance"
-            ? "TC1 · Intermédiaire à expert"
+            ? "TC2 · Intermédiaire à expert"
             : data.participant.track === "facile"
-              ? "TC2 · Facile"
+              ? "TC1 · Facile"
               : data.participant.school || data.venue}
         </p>
         {/* eslint-disable-next-line @next/next/no-img-element */}

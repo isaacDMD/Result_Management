@@ -58,8 +58,8 @@ export function HomeApp({ initial }: { initial: HomeSnapshot }) {
                 <dl className="grid grid-cols-2 gap-3 pt-2">
                   <Stat label="Participants" value={data.stats.participants} />
                   <Stat label="Sans groupe" value={data.stats.unassigned} />
-                  <Stat label="TC2 Facile" value={data.stats.facile} />
-                  <Stat label="TC1 Intermédiaire à expert" value={data.stats.avance} />
+                  <Stat label="TC1 Facile" value={data.stats.facile} />
+                  <Stat label="TC2 Intermédiaire à expert" value={data.stats.avance} />
                 </dl>
               </>
             ) : null}
@@ -70,7 +70,7 @@ export function HomeApp({ initial }: { initial: HomeSnapshot }) {
       <ol className="mt-6 grid gap-3 md:grid-cols-4">
         {[
           ["1", "Inscriptions", "Importer la liste : nom, prénom, email, téléphone, règlement, groupe."],
-          ["2", "Groupes", "TC2 passe les épreuves faciles. TC1 passe de l'intermédiaire à l'expert."],
+          ["2", "Groupes", "TC1 passe les épreuves faciles. TC2 passe de l'intermédiaire à l'expert."],
           ["3", "QR codes", "Chaque inscrit reçoit un badge personnel la veille."],
           ["4", "Validation", "Le surveillant scanne, saisit le numéro, et le barème du groupe s'applique."],
         ].map(([step, title, text]) => (

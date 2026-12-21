@@ -3,7 +3,7 @@ import { publishChange } from "@/lib/events";
 import { escapeHtml } from "@/lib/html";
 import { newId, newShortCode, newToken, normalizeLookup } from "@/lib/ids";
 import { sendMail } from "@/lib/mail";
-import { qrDataUrl } from "@/lib/qr";
+import { qrDataUrl, qrPng } from "@/lib/qr";
 import { ensureSampleCompetition } from "@/lib/seed";
 import { trackFromGroup, trackLabel } from "@/lib/tracks";
 import type {
@@ -484,6 +484,14 @@ export async function sendQrEmails(origin: string): Promise<{ sent: number; prev
       to: participant.email,
       subject: `${snapshot.competition.name} — votre QR code`,
       html,
+      sendHtml: qrEmailHtml({
+        competition: snapshot.competition.name,
+        name: participant.name,
+        shortCode: participant.short_code,
+        badgeUrl,
+        qr: "cid:participant-qr",
+      }),
+      attachments: [{ filename: "qr-code.png", content: await qrPng(participant.token), cid: "participant-qr" }],
     });
     if (result.status === "sent") sent += 1;
     else if (result.status === "preview") preview += 1;
