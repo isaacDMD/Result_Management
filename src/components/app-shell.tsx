@@ -27,6 +27,7 @@ export function AppShell({
   const links = [
     { href: "/", label: "Accueil" },
     { href: "/classement", label: "Classement" },
+    { href: "/mon-badge", label: "Mon badge" },
     ...(staff?.role === "admin" ? [{ href: "/admin", label: "Organisation" }] : []),
     ...(staff ? [{ href: "/scan", label: "Surveillant" }] : []),
     ...(!staff ? [{ href: "/acces", label: "Accès staff" }] : []),
@@ -78,7 +79,7 @@ export function AppShell({
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t border-[#d9cbb3]/70 px-4 py-4 text-center text-xs text-[#5c6b75]">
-        Le badge personnel ouvre le score et les problèmes résolus. Les notes restent réservées au staff.
+        Le badge s&apos;ouvre avec le nom et l&apos;email d&apos;inscription. Les notes restent réservées au staff.
       </footer>
     </div>
   );

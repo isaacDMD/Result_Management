@@ -37,7 +37,7 @@ export function HomeApp({ initial }: { initial: HomeData }) {
             Classement, badge, problèmes résolus.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-[#d5dee4] sm:text-base">
-            Chaque participant ouvre son badge avec le lien personnel reçu. Le classement montre le
+            Chaque participant ouvre Mon badge avec son nom et son email d&apos;inscription. Le classement montre le
             niveau, le score et les problèmes validés. Les notes sont attribuées uniquement par un surveillant.
           </p>
           {data.competition.is_sample ? (
@@ -73,10 +73,10 @@ export function HomeApp({ initial }: { initial: HomeData }) {
           text="Voir le niveau, le rang, le score et les problèmes résolus de chaque groupe."
         />
         <RoleCard
-          href="/classement"
+          href="/mon-badge"
           icon="board"
           title="Mon badge"
-          text="Ouvrez le lien personnel reçu par email. Il montre votre QR code, votre score et vos problèmes validés."
+          text="Entrez votre nom et votre email. Après vérification, votre QR code, votre score et vos problèmes validés s'affichent."
         />
         <RoleCard
           href="/acces"

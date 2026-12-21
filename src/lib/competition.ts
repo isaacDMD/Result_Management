@@ -368,6 +368,40 @@ export async function removeProblem(id: string): Promise<void> {
   publishChange("problems");
 }
 
+export async function findParticipantBadge(name: string, email: string): Promise<string> {
+  const competition = await getCompetition();
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedName = normalizePerson(name);
+  if (!normalizedEmail.includes("@") || normalizedName.length < 2) {
+    throw new Error("Nom ou email incorrect.");
+  }
+  const rows = await sql<Participant>(
+    "select * from participants where competition_id = $1 and lower(email) = $2 limit 1",
+    [competition.id, normalizedEmail],
+  );
+  const participant = rows[0];
+  if (!participant || !nameMatches(participant, normalizedName)) {
+    throw new Error("Nom ou email incorrect.");
+  }
+  return participant.token;
+}
+
+function nameMatches(participant: Participant, normalizedName: string): boolean {
+  const last = normalizePerson(participant.last_name);
+  const first = normalizePerson(participant.first_name);
+  const full = normalizePerson(participant.name);
+  return [last, first, full, `${first} ${last}`.trim(), `${last} ${first}`.trim()].includes(normalizedName);
+}
+
+function normalizePerson(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 export async function lookupParticipant(raw: string): Promise<{
   participant: Participant;
   solved: number[];

@@ -7,7 +7,7 @@ La veille, chaque participant reçoit un QR code lié à un jeton unique. En sal
 ## Parcours
 
 1. **Classement** (`/classement`) : visible sans compte. Niveau, rang, score et problèmes résolus.
-2. **Badge** (`/badge/...`) : lien personnel du participant. QR code, score et problèmes validés. Ce lien n'ouvre pas l'administration.
+2. **Mon badge** (`/mon-badge`) : le participant entre son nom et son email. Si les deux correspondent à l'inscription, son badge s'affiche avec le QR code, le score et les problèmes validés.
 3. **Accès staff** (`/acces`) : le premier administrateur crée son compte, puis ajoute les surveillants.
 4. **Organisation** (`/admin`) : réservée aux administrateurs.
 5. **Surveillant** (`/scan`) : administrateurs et surveillants. Un surveillant attribue seulement les notes.
