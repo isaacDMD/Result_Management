@@ -1,20 +1,20 @@
 # Jury QR
 
-Système local de gestion des résultats pour une compétition d'algorithmique.
+Système de gestion des résultats pour une compétition d'algorithmique.
 
-La veille, chaque participant reçoit un QR code lié à un jeton unique. En salle, un surveillant vérifie la solution, scanne le QR code, puis indique le numéro du problème. Le point est attribué automatiquement et le classement se met à jour en direct.
+Chaque participant ouvre **Mon badge** avec son nom de famille, ou son nom et son prénom, et l'email d'inscription. Le badge montre le QR code, le score et les problèmes validés. En salle, un surveillant vérifie la solution, scanne le QR code ou saisit le code court, puis indique le numéro du problème. Le point est attribué automatiquement et le classement se met à jour en direct.
 
 ## Parcours
 
 1. **Classement** (`/classement`) : visible sans compte. Niveau, rang, score et problèmes résolus.
-2. **Mon badge** (`/mon-badge`) : le participant entre son nom et son email. Si les deux correspondent à l'inscription, son badge s'affiche avec le QR code, le score et les problèmes validés.
-3. **Accès staff** (`/acces`) : le premier administrateur crée son compte, puis ajoute les surveillants.
-4. **Organisation** (`/admin`) : réservée aux administrateurs.
+2. **Mon badge** (`/mon-badge`) : le participant entre son nom et son email. Si les deux correspondent à l'inscription, son badge s'affiche. Le prénom seul ne suffit pas. Un lien direct vers un badge est réservé à l'administration.
+3. **Accès staff** (`/acces`) : le premier administrateur crée son compte, puis ajoute les surveillants. Chaque membre du staff peut changer son code. Un administrateur peut réinitialiser le code d'un autre compte.
+4. **Organisation** (`/admin`) : réservée aux administrateurs. On peut corriger le nom, l'email et le téléphone d'un inscrit.
 5. **Surveillant** (`/scan`) : administrateurs et surveillants. Un surveillant attribue seulement les notes.
 
-Pour que les participants ouvrent leur badge sur l'application publiée, choisissez l'accès public à la confirmation. Un accès privé ne laisse entrer que le propriétaire.
+La session commence en préparation. Les validations s'ouvrent seulement quand l'organisation passe la compétition en cours. Une fois la liste réelle importée, la démo ne peut plus être rechargée.
 
-Les données d'exemple permettent d'essayer le flux tout de suite. Rechargez la démo ou remplacez les participants avant le jour J.
+Pour que les participants ouvrent leur badge sur l'application publiée, choisissez l'accès public à la confirmation. Un accès privé ne laisse entrer que le propriétaire.
 
 ## Lancer en local
 
@@ -32,9 +32,13 @@ Les données locales sont conservées dans `.pglite/`.
 - **TC1** : niveau facile, épreuves 1 à 20.
 - **TC2** : de l'intermédiaire à l'expert, épreuves 1 à 28.
 
+Un participant sans groupe ne peut pas encore être noté. Assignez TC1 ou TC2 dans Organisation avant d'ouvrir les validations.
+
 ## Emails
 
-Sans SMTP, les messages de QR code et de remerciement sont générés dans l'onglet Emails, avec aperçu. L'envoi réel part du serveur qui fait tourner l'application, une fois ces valeurs disponibles :
+L'email de badge indique d'ouvrir **Mon badge** avec le nom et l'email d'inscription. Il contient aussi le QR code et le code court pour le surveillant. Il n'envoie pas de lien direct vers le badge.
+
+Sans SMTP, les messages de badge et de remerciement sont générés dans l'onglet Emails, avec aperçu. L'envoi réel part du serveur qui fait tourner l'application, une fois ces valeurs disponibles :
 
 - `SMTP_HOST` : serveur du fournisseur, par exemple `smtp.gmail.com`
 - `SMTP_PORT` : `587` en général, ou `465`

@@ -1,5 +1,5 @@
 import { requireStaff } from "@/lib/auth";
-import { assignTrack, removeParticipant } from "@/lib/competition";
+import { removeParticipant, updateParticipant } from "@/lib/competition";
 import { refuseCrossSite } from "@/lib/csrf";
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -9,8 +9,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (blocked) return blocked;
   try {
     const { id } = await context.params;
-    const body = (await request.json()) as { track?: string };
-    await assignTrack(id, body.track ?? "");
+    const body = (await request.json()) as {
+      track?: string;
+      last_name?: string;
+      first_name?: string;
+      email?: string;
+      phone?: string;
+    };
+    await updateParticipant(id, body);
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json(

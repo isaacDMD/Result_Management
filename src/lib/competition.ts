@@ -210,20 +210,58 @@ export async function addParticipant(input: {
 }
 
 export async function assignTrack(id: string, track: string): Promise<void> {
+  await updateParticipant(id, { track });
+}
+
+export async function updateParticipant(
+  id: string,
+  input: {
+    last_name?: string;
+    first_name?: string;
+    email?: string;
+    phone?: string;
+    track?: string;
+  },
+): Promise<void> {
   const competition = await getCompetition();
-  if (track !== "facile" && track !== "avance" && track !== "") {
-    throw new Error("Groupe invalide.");
-  }
   const rows = await sql<Participant>("select * from participants where id = $1 and competition_id = $2", [
     id,
     competition.id,
   ]);
-  if (!rows[0]) throw new Error("Participant introuvable.");
-  await sql("update participants set track = $2 where id = $1", [id, track]);
-  await addActivity(
-    competition.id,
-    track ? `${rows[0].name} est placé en ${trackLabel(track)}.` : `${rows[0].name} n'a plus de groupe.`,
-  );
+  const current = rows[0];
+  if (!current) throw new Error("Participant introuvable.");
+
+  const lastName = input.last_name === undefined ? current.last_name : input.last_name.trim();
+  const firstName = input.first_name === undefined ? current.first_name : input.first_name.trim();
+  const email = input.email === undefined ? current.email : input.email.trim().toLowerCase();
+  const phone = input.phone === undefined ? current.phone : input.phone.trim();
+  const track = input.track === undefined ? current.track : input.track;
+  if (track !== "facile" && track !== "avance" && track !== "") {
+    throw new Error("Groupe invalide.");
+  }
+  if (!lastName) throw new Error("Le nom est requis.");
+  if (!email.includes("@")) throw new Error("Email invalide.");
+  const name = `${firstName} ${lastName}`.trim();
+
+  try {
+    await sql(
+      `update participants
+       set last_name = $2, first_name = $3, name = $4, email = $5, phone = $6, track = $7
+       where id = $1`,
+      [id, lastName, firstName, name, email, phone, track],
+    );
+  } catch {
+    throw new Error("Cet email est déjà inscrit.");
+  }
+
+  if (track !== current.track) {
+    await addActivity(
+      competition.id,
+      track ? `${name} est placé en ${trackLabel(track)}.` : `${name} n'a plus de groupe.`,
+    );
+  } else if (name !== current.name || email !== current.email || phone !== current.phone) {
+    await addActivity(competition.id, `Fiche corrigée : ${name}.`);
+  }
   publishChange("participants");
 }
 
@@ -390,7 +428,15 @@ function nameMatches(participant: Participant, normalizedName: string): boolean 
   const last = normalizePerson(participant.last_name);
   const first = normalizePerson(participant.first_name);
   const full = normalizePerson(participant.name);
-  return [last, first, full, `${first} ${last}`.trim(), `${last} ${first}`.trim()].includes(normalizedName);
+  const accepted = [last, full, `${first} ${last}`.trim(), `${last} ${first}`.trim()].filter(
+    (value) => value.length >= 2,
+  );
+  return accepted.includes(normalizedName);
+}
+
+export function emailLooksDeliverable(email: string): boolean {
+  const value = email.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && !value.endsWith(".cim");
 }
 
 function normalizePerson(value: string): string {
@@ -501,8 +547,12 @@ export async function sendQrEmails(origin: string): Promise<{ sent: number; prev
   let sent = 0;
   let preview = 0;
   let errors = 0;
+  const badgeUrl = `${origin}/mon-badge`;
   for (const participant of snapshot.participants) {
-    const badgeUrl = `${origin}/badge/${participant.token}`;
+    if (!emailLooksDeliverable(participant.email)) {
+      errors += 1;
+      continue;
+    }
     const qr = await qrDataUrl(participant.token);
     const html = qrEmailHtml({
       competition: snapshot.competition.name,
@@ -516,7 +566,7 @@ export async function sendQrEmails(origin: string): Promise<{ sent: number; prev
       participantId: participant.id,
       kind: "qr",
       to: participant.email,
-      subject: `${snapshot.competition.name} — votre QR code`,
+      subject: `${snapshot.competition.name} — votre badge`,
       html,
       sendHtml: qrEmailHtml({
         competition: snapshot.competition.name,
@@ -533,7 +583,7 @@ export async function sendQrEmails(origin: string): Promise<{ sent: number; prev
   }
   await addActivity(
     snapshot.competition.id,
-    `Emails QR préparés pour ${snapshot.participants.length} participant(s).`,
+    `Emails de badge préparés pour ${snapshot.participants.length} participant(s).`,
   );
   publishChange("emails");
   return { sent, preview, errors };
@@ -547,6 +597,10 @@ export async function sendRecapEmails(): Promise<{ sent: number; preview: number
   for (const row of snapshot.leaderboard) {
     const participant = snapshot.participants.find((item) => item.id === row.participant_id);
     if (!participant) continue;
+    if (!emailLooksDeliverable(participant.email)) {
+      errors += 1;
+      continue;
+    }
     const trackRows = snapshot.leaderboard.filter((item) => item.track === participant.track);
     const rank = trackRows.findIndex((item) => item.participant_id === row.participant_id) + 1;
     const trackProblems = snapshot.problems.filter((problem) => problem.track === participant.track);
@@ -636,14 +690,15 @@ function qrEmailHtml(input: {
   return `<!doctype html>
 <html lang="fr"><body style="font-family:Georgia,serif;background:#f4efe6;padding:24px;color:#12202b">
   <div style="max-width:560px;margin:auto;background:#fff;padding:28px;border-radius:16px">
-    <p style="letter-spacing:.16em;text-transform:uppercase;font-size:12px;color:#9a5b12">Veille de compétition</p>
+    <p style="letter-spacing:.16em;text-transform:uppercase;font-size:12px;color:#9a5b12">Votre badge</p>
     <h1 style="margin:0 0 12px">${escapeHtml(input.competition)}</h1>
     <p>Bonjour ${escapeHtml(input.name)},</p>
-    <p>Voici votre QR code personnel. Présentez-le au surveillant chaque fois qu'un problème est validé. Ne le partagez pas.</p>
+    <p>Ouvrez <a href="${escapeHtml(input.badgeUrl)}">Mon badge</a> avec le nom et l'email de votre inscription. Votre QR code, votre score et vos problèmes validés s'affichent après cette vérification.</p>
+    <p>Le jour de la compétition, présentez ce QR code au surveillant chaque fois qu'un problème est validé. Ne le partagez pas.</p>
     <p style="text-align:center"><img alt="QR code participant" src="${input.qr}" width="220" height="220" /></p>
     <p style="text-align:center;font-size:22px;letter-spacing:.2em"><strong>${escapeHtml(input.shortCode)}</strong></p>
-    <p>Si le QR code ne s'affiche pas, ouvrez votre badge : <a href="${escapeHtml(input.badgeUrl)}">${escapeHtml(input.badgeUrl)}</a></p>
-    <p>À demain, et bonne compétition.</p>
+    <p>Si le QR code ne s'affiche pas, le code court ci-dessus suffit au surveillant.</p>
+    <p>Bonne compétition.</p>
   </div>
 </body></html>`;
 }

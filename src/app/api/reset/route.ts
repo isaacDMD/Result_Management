@@ -8,7 +8,15 @@ export async function POST(request: Request) {
   if (staff instanceof Response) return staff;
   const blocked = refuseCrossSite(request);
   if (blocked) return blocked;
-  await resetSampleCompetition();
-  publishChange("reset");
-  return Response.json({ ok: true });
+  try {
+    const body = (await request.json().catch(() => ({}))) as { confirm?: string };
+    await resetSampleCompetition(body.confirm);
+    publishChange("reset");
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Rechargement impossible" },
+      { status: 400 },
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import { badgeCookie, clearBadgeCookie } from "@/lib/badge-session";
 import { findParticipantBadge } from "@/lib/competition";
 import { refuseCrossSite } from "@/lib/csrf";
 
@@ -15,7 +16,10 @@ export async function POST(request: Request) {
   try {
     const token = await findParticipantBadge(body.name ?? "", email);
     failures.delete(email);
-    return Response.json({ token }, { headers: { "cache-control": "private, no-store" } });
+    return Response.json(
+      { ok: true },
+      { headers: { "set-cookie": badgeCookie(token), "cache-control": "private, no-store" } },
+    );
   } catch (error) {
     if (email) {
       const current = failures.get(email);
@@ -29,4 +33,10 @@ export async function POST(request: Request) {
       { status: 404 },
     );
   }
+}
+
+export async function DELETE(request: Request) {
+  const blocked = refuseCrossSite(request);
+  if (blocked) return blocked;
+  return Response.json({ ok: true }, { headers: { "set-cookie": clearBadgeCookie() } });
 }

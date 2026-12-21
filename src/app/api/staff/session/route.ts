@@ -1,5 +1,6 @@
 import { refuseCrossSite } from "@/lib/csrf";
 import {
+  changeOwnCode,
   clearStaffCookie,
   loginStaff,
   logoutStaff,
@@ -33,6 +34,26 @@ export async function POST(request: Request) {
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Connexion impossible" },
+      { status: 400 },
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const blocked = refuseCrossSite(request);
+  if (blocked) return blocked;
+  const staff = await staffFromToken(readStaffCookie(request));
+  if (!staff) return Response.json({ error: "Connexion staff requise." }, { status: 401 });
+  try {
+    const body = (await request.json()) as { current_code?: string; next_code?: string };
+    await changeOwnCode(staff.id, body.current_code ?? "", body.next_code ?? "");
+    return Response.json(
+      { ok: true },
+      { headers: { "set-cookie": clearStaffCookie(), "cache-control": "private, no-store" } },
+    );
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Changement impossible" },
       { status: 400 },
     );
   }

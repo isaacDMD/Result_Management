@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -22,10 +22,12 @@ export function AdminApp({
   initial,
   initialEmails,
   initialStaff,
+  currentStaffId,
 }: {
   initial: AdminSnapshot;
   initialEmails: EmailRecord[];
   initialStaff: Array<{ id: string; name: string; role: "admin" | "proctor" }>;
+  currentStaffId: string;
 }) {
   const [data, setData] = useState<AdminSnapshot>(initial);
   const [emails, setEmails] = useState<EmailRecord[]>(initialEmails);
@@ -43,6 +45,11 @@ export function AdminApp({
   const [problemPoints, setProblemPoints] = useState("10");
   const [problemTrack, setProblemTrack] = useState("facile");
   const [preview, setPreview] = useState<EmailRecord | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLastName, setEditLastName] = useState("");
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -100,9 +107,13 @@ export function AdminApp({
           <TabsContent value="session" className="space-y-4">
             {data.competition.is_sample ? (
               <p className="rounded-2xl bg-[#f3c56b]/40 px-4 py-3 text-sm">
-                Données d&apos;exemple. Modifiez la session ou rechargez la démo avant le jour J.
+                Données d&apos;exemple. Importez la liste d&apos;inscription avant le jour J. La session démarre en préparation.
               </p>
-            ) : null}
+            ) : (
+              <p className="rounded-2xl bg-white/80 px-4 py-3 text-sm">
+                Liste réelle chargée. Laissez la session en préparation jusqu&apos;à l&apos;ouverture des validations.
+              </p>
+            )}
             <Card>
               <CardHeader>
                 <CardTitle>Identité de la compétition</CardTitle>
@@ -160,17 +171,20 @@ export function AdminApp({
                   >
                     Clôturer
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      void run(() => api("/api/reset", { method: "POST", body: "{}" }), "Démo rechargée")
-                    }
-                  >
-                    Recharger la démo
-                  </Button>
+                  {data.competition.is_sample ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        if (!window.confirm("Recharger la démo efface les participants et les scores d'exemple.")) return;
+                        void run(() => api("/api/reset", { method: "POST", body: "{}" }), "Démo rechargée");
+                      }}
+                    >
+                      Recharger la démo
+                    </Button>
+                  ) : null}
                 </div>
                 <p className="text-sm text-muted-foreground sm:col-span-2">
-                  Statut actuel : <Badge variant="secondary">{data.competition.status}</Badge>
+                  Statut actuel : <Badge variant="secondary">{statusLabel(data.competition.status)}</Badge>
                 </p>
               </CardContent>
             </Card>
@@ -269,7 +283,8 @@ export function AdminApp({
                 </thead>
                 <tbody>
                   {data.participants.map((participant) => (
-                    <tr key={participant.id} className={`border-b last:border-0 ${participant.track ? "" : "bg-[#f3c56b]/20"}`}>
+                    <Fragment key={participant.id}>
+                    <tr className={`border-b last:border-0 ${participant.track ? "" : "bg-[#f3c56b]/20"}`}>
                       <td className="p-3 whitespace-nowrap">{formatStamp(participant.registered_at)}</td>
                       <td className="p-3">{participant.last_name || participant.name}</td>
                       <td className="p-3">{participant.first_name}</td>
@@ -308,19 +323,67 @@ export function AdminApp({
                         </Link>
                       </td>
                       <td className="p-3">
-                        <Button
-                          variant="ghost"
-                          onClick={() =>
-                            void run(
-                              () => api(`/api/participants/${participant.id}`, { method: "DELETE" }),
-                              "Participant retiré",
-                            )
-                          }
-                        >
-                          Retirer
-                        </Button>
+                        <div className="flex flex-col gap-1">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingId(participant.id);
+                              setEditLastName(participant.last_name);
+                              setEditFirstName(participant.first_name);
+                              setEditEmail(participant.email);
+                              setEditPhone(participant.phone);
+                            }}
+                          >
+                            Corriger
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              void run(
+                                () => api(`/api/participants/${participant.id}`, { method: "DELETE" }),
+                                "Participant retiré",
+                              )
+                            }
+                          >
+                            Retirer
+                          </Button>
+                        </div>
                       </td>
                     </tr>
+                    {editingId === participant.id ? (
+                      <tr className="border-b bg-[#f7f1e6]">
+                        <td className="p-3" colSpan={10}>
+                          <div className="grid gap-2 sm:grid-cols-4">
+                            <Input value={editLastName} onChange={(event) => setEditLastName(event.target.value)} placeholder="Nom" />
+                            <Input value={editFirstName} onChange={(event) => setEditFirstName(event.target.value)} placeholder="Prénom" />
+                            <Input value={editEmail} onChange={(event) => setEditEmail(event.target.value)} placeholder="Email" />
+                            <Input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Téléphone" />
+                            <Button
+                              onClick={() =>
+                                void run(async () => {
+                                  await api(`/api/participants/${editingId}`, {
+                                    method: "PATCH",
+                                    body: JSON.stringify({
+                                      last_name: editLastName,
+                                      first_name: editFirstName,
+                                      email: editEmail,
+                                      phone: editPhone,
+                                    }),
+                                  });
+                                  setEditingId(null);
+                                }, "Fiche corrigée")
+                              }
+                            >
+                              Enregistrer la fiche
+                            </Button>
+                            <Button variant="outline" onClick={() => setEditingId(null)}>
+                              Annuler
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -417,7 +480,7 @@ export function AdminApp({
           </TabsContent>
 
           <TabsContent value="staff">
-            <StaffPanel initial={initialStaff} />
+            <StaffPanel initial={initialStaff} currentStaffId={currentStaffId} />
           </TabsContent>
 
           <TabsContent value="emails" className="space-y-4">
@@ -430,32 +493,36 @@ export function AdminApp({
                   {data.mail_mode === "smtp"
                     ? "SMTP configuré : les emails partent réellement vers les participants."
                     : "Aucun SMTP sur ce serveur : les emails restent dans la boîte d'aperçu. L'envoi réel demande SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS et SMTP_FROM."}
+                  {" "}
+                  Une adresse invalide, comme celle qui se termine par .cim, est comptée en échec et n&apos;est pas préparée.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    onClick={() =>
+                    onClick={() => {
+                      if (!window.confirm("Préparer l'email de badge pour tous les participants ?")) return;
                       void run(async () => {
                         const result = await api<{ sent: number; preview: number; errors: number }>("/api/emails", {
                           method: "POST",
                           body: JSON.stringify({ kind: "qr" }),
                         });
                         toast.message(`${result.sent} envoyé(s), ${result.preview} en aperçu, ${result.errors} échec(s)`);
-                      }, "Envoi des QR codes terminé")
-                    }
+                      }, "Envoi des badges terminé");
+                    }}
                   >
-                    Envoyer les QR codes
+                    Envoyer les badges
                   </Button>
                   <Button
                     variant="secondary"
-                    onClick={() =>
+                    onClick={() => {
+                      if (!window.confirm("Préparer le récapitulatif pour tous les participants ?")) return;
                       void run(async () => {
                         const result = await api<{ sent: number; preview: number; errors: number }>("/api/emails", {
                           method: "POST",
                           body: JSON.stringify({ kind: "recap" }),
                         });
                         toast.message(`${result.sent} envoyé(s), ${result.preview} en aperçu, ${result.errors} échec(s)`);
-                      }, "Envoi des remerciements terminé")
-                    }
+                      }, "Envoi des remerciements terminé");
+                    }}
                   >
                     Envoyer les remerciements
                   </Button>
@@ -492,6 +559,12 @@ export function AdminApp({
       ) : null}
     </AppShell>
   );
+}
+
+function statusLabel(status: string) {
+  if (status === "live") return "En cours";
+  if (status === "closed") return "Terminée";
+  return "Préparation";
 }
 
 function formatStamp(value: string | Date | null): string {

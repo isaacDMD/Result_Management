@@ -30,6 +30,7 @@ async function AdminContent() {
       initial={{ ...snapshot, mail_mode: mailMode() }}
       initialEmails={emails}
       initialStaff={await listStaff()}
+      currentStaffId={staff.id}
     />
   );
 }

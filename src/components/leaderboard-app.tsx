@@ -87,7 +87,16 @@ export function LeaderboardApp({ initial }: { initial: Board }) {
                   <p className="font-medium">{row.name}</p>
                   <p className="text-xs text-[#5c6b75]">
                     {row.solved} problème{row.solved > 1 ? "s" : ""}
-                    {row.problems.length ? ` · P${row.problems.join(" P")}` : ""}
+                    {row.problems.length
+                      ? ` · ${row.problems
+                          .map((number) => {
+                            const problem = data.problems.find(
+                              (item) => item.track === row.track && item.number === number,
+                            );
+                            return problem ? `P${number} ${problem.title}` : `P${number}`;
+                          })
+                          .join(" · ")}`
+                      : ""}
                   </p>
                 </div>
                 <p className="font-heading text-3xl">{row.score}</p>

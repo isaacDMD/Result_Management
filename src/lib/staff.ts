@@ -51,6 +51,27 @@ export async function setupFirstAdmin(input: { name: string; code: string }): Pr
   return createStaff({ ...input, role: "admin" });
 }
 
+export async function changeOwnCode(staffId: string, currentCode: string, nextCode: string): Promise<void> {
+  const code = nextCode.trim();
+  if (code.length < 8) throw new Error("Le code doit contenir au moins 8 caractères.");
+  const rows = await sql<{ code_hash: string }>("select code_hash from staff where id = $1", [staffId]);
+  if (!rows[0] || !(await verifyCode(currentCode, rows[0].code_hash))) {
+    throw new Error("Code actuel incorrect.");
+  }
+  await sql("update staff set code_hash = $2 where id = $1", [staffId, await hashCode(code)]);
+  await sql("delete from staff_sessions where staff_id = $1", [staffId]);
+}
+
+export async function resetStaffCode(id: string, nextCode: string, actorId: string): Promise<void> {
+  if (id === actorId) throw new Error("Changez votre propre code avec le code actuel.");
+  const code = nextCode.trim();
+  if (code.length < 8) throw new Error("Le code doit contenir au moins 8 caractères.");
+  const rows = await sql<StaffUser>("select id, name, role from staff where id = $1", [id]);
+  if (!rows[0]) throw new Error("Compte introuvable.");
+  await sql("update staff set code_hash = $2 where id = $1", [id, await hashCode(code)]);
+  await sql("delete from staff_sessions where staff_id = $1", [id]);
+}
+
 export async function removeStaff(id: string, actorId: string): Promise<void> {
   if (id === actorId) throw new Error("Vous ne pouvez pas retirer votre propre compte.");
   const rows = await sql<StaffUser>("select id, name, role from staff where id = $1", [id]);

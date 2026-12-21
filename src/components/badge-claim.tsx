@@ -20,11 +20,12 @@ export function BadgeClaim() {
     setBusy(true);
     setError(null);
     try {
-      const result = await api<{ token: string }>("/api/badge/claim", {
+      await api<{ ok: boolean }>("/api/badge/claim", {
         method: "POST",
         body: JSON.stringify({ name, email }),
       });
-      router.push(`/badge/${result.token}`);
+      router.replace("/mon-badge");
+      router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Nom ou email incorrect.");
     } finally {
@@ -40,7 +41,8 @@ export function BadgeClaim() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm leading-6 text-[#4d5c66]">
-            Entrez le nom et l&apos;email de votre inscription. Si les deux correspondent, votre badge s&apos;affiche.
+            Entrez le nom de famille, ou le nom et le prénom, avec l&apos;email de votre inscription. Le prénom seul ne
+            suffit pas.
           </p>
           <div className="space-y-2">
             <Label htmlFor="badge-name">Nom</Label>
@@ -49,8 +51,8 @@ export function BadgeClaim() {
               className="h-11"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Nom, prénom, ou les deux"
-              autoComplete="name"
+              placeholder="Nom, ou nom et prénom"
+              autoComplete="family-name"
             />
           </div>
           <div className="space-y-2">

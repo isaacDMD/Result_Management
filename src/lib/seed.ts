@@ -20,7 +20,13 @@ export async function ensureSampleCompetition(): Promise<void> {
   await upgradeSampleContest();
 }
 
-export async function resetSampleCompetition(): Promise<void> {
+export async function resetSampleCompetition(confirm?: string): Promise<void> {
+  const rows = await sql<{ is_sample: boolean }>(
+    "select is_sample from competitions order by created_at desc limit 1",
+  );
+  if (rows[0] && !rows[0].is_sample && confirm !== "RECHARGER LA DEMO") {
+    throw new Error("La liste réelle est chargée. La démo ne peut plus être rechargée depuis cette session.");
+  }
   await sql("delete from emails");
   await sql("delete from activity");
   await sql("delete from validations");
@@ -68,7 +74,7 @@ async function insertSampleCompetition(): Promise<void> {
       "Concours de programmation IAI",
       "Campus IAI-Togo",
       "2026-12-21T08:00:00.000Z",
-      "live",
+      "draft",
     ],
   );
 

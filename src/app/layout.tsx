@@ -16,7 +16,7 @@ const heading = Fraunces({
 export const metadata: Metadata = {
   title: "Jury QR — résultats de compétition",
   description:
-    "Gestion locale des validations : QR codes participants, scan par les surveillants, points et classement en temps réel.",
+    "Badges participants, scan par les surveillants, points et classement en temps réel.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

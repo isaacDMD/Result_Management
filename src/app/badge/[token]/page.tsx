@@ -1,8 +1,9 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { BadgeApp } from "@/components/badge-app";
-import { getSnapshot, lookupParticipant } from "@/lib/competition";
-import { qrDataUrl } from "@/lib/qr";
+import { pageStaff } from "@/lib/auth";
+import { loadBadgeView, type BadgeView } from "@/lib/badge-view";
 
 export default function BadgePage({ params }: { params: Promise<{ token: string }> }) {
   return (
@@ -14,46 +15,17 @@ export default function BadgePage({ params }: { params: Promise<{ token: string 
 
 async function BadgeContent({ params }: { params: Promise<{ token: string }> }) {
   await connection();
+  const staff = await pageStaff();
+  if (!staff || staff.role !== "admin") redirect("/mon-badge");
   const { token } = await params;
-  const result = await loadBadge(token);
-  return <BadgeApp initial={result.initial} error={result.error} />;
+  const result = await readAdminBadge(token);
+  return <BadgeApp initial={result.initial} error={result.error} adminView />;
 }
 
-async function loadBadge(token: string) {
+async function readAdminBadge(token: string): Promise<{ initial: BadgeView | null; error: string | null }> {
   try {
-    const lookup = await lookupParticipant(token);
-    const snapshot = await getSnapshot();
-    const qr = await qrDataUrl(lookup.participant.token);
-    return {
-      error: null,
-      initial: {
-        competition: snapshot.competition.name,
-        venue: snapshot.competition.venue,
-        participant: {
-          name: lookup.participant.name,
-          school: lookup.participant.school,
-          short_code: lookup.participant.short_code,
-          track: lookup.participant.track,
-        },
-        qr,
-        solved: lookup.solved,
-        problems: snapshot.problems
-          .filter((problem) => problem.track === lookup.participant.track)
-          .map((problem) => ({
-            number: problem.number,
-            title: problem.title,
-            points: problem.points,
-            solved: lookup.solved.includes(problem.number),
-          })),
-        score: lookup.score,
-        max_score:
-          lookup.participant.track === "avance" ? snapshot.stats.max_avance : snapshot.stats.max_facile,
-      },
-    };
+    return { initial: await loadBadgeView(token), error: null };
   } catch (error) {
-    return {
-      initial: null,
-      error: error instanceof Error ? error.message : "Badge introuvable",
-    };
+    return { initial: null, error: error instanceof Error ? error.message : "Badge introuvable" };
   }
 }
