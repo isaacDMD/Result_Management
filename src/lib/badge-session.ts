@@ -8,15 +8,19 @@ export function readBadgeCookie(request: Request): string | null {
 }
 
 export function badgeCookie(token: string): string {
-  const secure = process.env.CURSOR_APP_ID ? "; Secure" : "";
+  const secure = cookieSecure();
   return `${COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${MAX_AGE}${secure}`;
 }
 
 export function clearBadgeCookie(): string {
-  const secure = process.env.CURSOR_APP_ID ? "; Secure" : "";
+  const secure = cookieSecure();
   return `${COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secure}`;
 }
 
 export function badgeCookieName(): string {
   return COOKIE;
+}
+
+function cookieSecure(): string {
+  return process.env.CURSOR_APP_ID || process.env.VERCEL ? "; Secure" : "";
 }

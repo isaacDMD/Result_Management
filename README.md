@@ -14,8 +14,6 @@ Chaque participant ouvre **Mon badge** avec son nom de famille, ou son nom et so
 
 La session commence en préparation. Les validations s'ouvrent seulement quand l'organisation passe la compétition en cours. Une fois la liste réelle importée, la démo ne peut plus être rechargée.
 
-Pour que les participants ouvrent leur badge sur l'application publiée, choisissez l'accès public à la confirmation. Un accès privé ne laisse entrer que le propriétaire.
-
 ## Lancer en local
 
 ```bash
@@ -54,3 +52,19 @@ Pour Gmail, activez la validation en deux étapes, créez un mot de passe d'appl
 npm run build
 npm start -- -H 0.0.0.0 -p 43147
 ```
+
+Sur le PC de la salle, sans `DATABASE_URL`, les données restent dans `.pglite/`.
+
+## Déployer sur Vercel
+
+Vercel ne conserve pas les fichiers écrits sur le disque. Il faut une base Postgres, par exemple Neon, Supabase ou Vercel Postgres.
+
+1. Créez la base et copiez son URL de connexion. Ajoutez `sslmode=require` si le fournisseur le demande.
+2. Dans le projet Vercel, ajoutez ces variables :
+   - `DATABASE_URL`
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` pour l'envoi réel des emails
+3. Importez ce dépôt et déployez. La commande de build applique les migrations.
+4. Ouvrez `/acces` et créez le premier compte administrateur.
+5. Dans Organisation, importez la liste d'inscription, corrigez les emails invalides, puis assignez les groupes encore vides.
+
+Le site Vercel est public : le classement et **Mon badge** s'ouvrent sans compte Grok Build. L'administration et le scan restent protégés par les comptes staff.

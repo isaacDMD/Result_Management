@@ -135,12 +135,12 @@ export function readStaffCookie(request: Request): string | null {
 }
 
 export function staffCookie(token: string): string {
-  const secure = process.env.CURSOR_APP_ID ? "; Secure" : "";
+  const secure = cookieSecure();
   return `${COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_MS / 1000}${secure}`;
 }
 
 export function clearStaffCookie(): string {
-  const secure = process.env.CURSOR_APP_ID ? "; Secure" : "";
+  const secure = cookieSecure();
   return `${COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secure}`;
 }
 
@@ -169,4 +169,8 @@ async function verifyCode(code: string, stored: string): Promise<boolean> {
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function cookieSecure(): string {
+  return process.env.CURSOR_APP_ID || process.env.VERCEL ? "; Secure" : "";
 }
